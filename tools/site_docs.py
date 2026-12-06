@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
-"""The website's documentation, generated from docs/ and CHANGELOG.md.
+"""The website's documentation, generated from a release of f.
 
-docs/ is the only copy of f's documentation. The website
+f's docs/ is the only copy of its documentation. The website
 (site/, Docusaurus) does not keep its own: before every build this
-writes a copy into site/.generated/, which git ignores, with each
-relative link made to work on the website:
+writes a copy of docs/ and CHANGELOG.md, from a checkout of
+einheitdev/f at its latest release (tools/f_release.py), into
+site/.generated/, which git ignores, with each relative link made to
+work on the website:
 
   a published page       -> the same page on the site (a relative .md
                             link Docusaurus resolves, or the page's
                             route when it is in the other section)
   an image in docs/img   -> the copy beside the page
-  anything else in the   -> https://github.com/einheitdev/f/blob/master/
-  repository                (tree/ for a directory)
+  anything else in f     -> https://github.com/einheitdev/f/blob/<tag>/
+                            (tree/ for a directory), at the release the
+                            pages come from
 
 Not published (each link to one goes to GitHub instead): the design
 notes, the per-release notes (the changelog is published and links
@@ -19,10 +22,12 @@ to them), and the documents about working on f itself. See EXCLUDE.
 
 performance.md and conformance.md are published under /benchmarks/
 with the hand-written overview in site/benchmarks/; CHANGELOG.md as
-/docs/changelog/.
+/docs/changelog/. docs/img's images are also served at /img/f/ (the
+blog's charts), and /version.json names the release built from.
 
-  python3 ci/site_docs.py                 # write site/.generated/
-  python3 ci/site_docs.py --out DIR       # somewhere else
+  python3 tools/site_docs.py              # f's latest release, into .f/
+  F_DIR=../f python3 tools/site_docs.py   # a local checkout of f
+  python3 tools/site_docs.py --f DIR --ref v0.15.1 --out DIR
 """
 import argparse
 import fnmatch
@@ -32,13 +37,22 @@ import re
 import shutil
 import sys
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import check_links  # noqa: E402
-import release_notes  # noqa: E402
+import json
+import os
+import subprocess
 
-REPO = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import f_release  # noqa: E402
+import mdlinks  # noqa: E402
+
+# This repository: the site is in site/.
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SITE = ROOT / "site"
 GITHUB = "https://github.com/einheitdev/f"
-REF = "master"
+# Where "edit this page" goes: f's master, where changes are made.
+EDIT_REF = "master"
+# The ref of a checkout of f that is at no release tag (a local one).
+UNRELEASED_REF = "master"
 
 # Repository paths (fnmatch patterns) that stay off the site.
 EXCLUDE = (
@@ -65,8 +79,12 @@ PLACE = {
 # Each instance's URL path on the site.
 ROUTES = {"docs": "/docs/", "benchmarks": "/benchmarks/"}
 
-# Hand-written pages copied in as they are: site directory -> instance.
-OVERLAYS = {"site/benchmarks": "benchmarks"}
+# Hand-written pages copied in as they are: directory under site/ ->
+# instance.
+OVERLAYS = {"benchmarks": "benchmarks"}
+
+# Where docs/img is served from as well, under the site's static files.
+STATIC_IMG = "img/f"
 
 # Image types copied beside the pages; every instance gets them, so a
 # page links its image relatively wherever it is published.
@@ -123,20 +141,21 @@ def title_anchor(text):
   """
   fenced = False
   for line in text.split("\n"):
-    if check_links._FENCE.match(line):
+    if mdlinks.FENCE.match(line):
       fenced = not fenced
     elif not fenced and line.startswith("# "):
-      return check_links.slug(line[2:].strip())
+      return mdlinks.slug(line[2:].strip())
   return None
 
 class Linker:
   """Rewrites the links of published pages for the site."""
 
   def __init__(self, placed, exists, is_dir, title=lambda path: None,
-               github=GITHUB, ref=REF):
+               github=GITHUB, ref=UNRELEASED_REF):
     """`placed` is placement()'s map; `exists` and `is_dir` answer for
     a repository path, and `title` gives a published page's
-    title_anchor() (injected so tests need no tree)."""
+    title_anchor() (injected so tests need no tree); `ref` is the tag
+    of the release the pages are from, which links into f name."""
     self.placed = placed
     self.title = title
     self.dirs = directory_routes(placed)
@@ -150,7 +169,7 @@ class Linker:
     copy of `source` must say it."""
     if link.startswith("#") and link[1:] == self.title(source):
       return posixpath.basename(self.placed[source])
-    if (check_links._SCHEME.match(link) or link.startswith("//")
+    if (mdlinks.SCHEME.match(link) or link.startswith("//")
         or link.startswith("#") or link.startswith("/")):
       return link
     where, sep, frag = link.partition("#")
@@ -193,19 +212,20 @@ class Linker:
 
     def sub(m):
       return m.group(1) + self.target(m.group(2), source)
-    text = check_links._INLINE_CODE.sub(mask, text)
-    text = release_notes._INLINE.sub(sub, text)
-    text = release_notes._REFDEF.sub(sub, text)
+    text = mdlinks.INLINE_CODE.sub(mask, text)
+    text = mdlinks.INLINE.sub(sub, text)
+    text = mdlinks.REFDEF.sub(sub, text)
     return re.sub("\0(\\d+)\0", lambda m: spans[int(m.group(1))], text)
 
   def page(self, text, source):
     """A published page's text: front matter that points "edit this
     page" at the real file, then the text with its links rewritten.
     Fenced code is left as it is."""
-    out = ["---", f"custom_edit_url: {GITHUB}/edit/{REF}/{source}", "---"]
+    out = ["---", f"custom_edit_url: {GITHUB}/edit/{EDIT_REF}/{source}",
+           "---"]
     fenced = False
     for line in text.split("\n"):
-      if check_links._FENCE.match(line):
+      if mdlinks.FENCE.match(line):
         fenced = not fenced
         out.append(line)
         continue
@@ -220,15 +240,32 @@ def candidates(root):
     paths.append("CHANGELOG.md")
   return paths
 
-def generate(root, out):
-  """Write the site's generated pages for the tree at `root` into
-  `out`, replacing what was there. Returns the {repository path: output
-  path} map of what was published."""
+def with_dark(images):
+  """{name: file} for docs/img's charts, each with its dark drawing.
+
+  f draws each chart twice, `<name>.png` and `<name>-dark.png`, and the
+  site shows the one for the reader's theme. A release from before the
+  dark drawings has only the light one, which then stands in for it.
+  """
+  out = {p.name: p for p in images}
+  for name, path in list(out.items()):
+    if name.endswith(".png") and not name.endswith("-dark.png"):
+      dark = name[:-len(".png")] + "-dark.png"
+      if dark not in out:
+        out[dark] = path
+  return out
+
+def generate(root, out, site=SITE, ref=UNRELEASED_REF, commit=None):
+  """Write the site's generated pages for f's tree at `root` into `out`,
+  replacing what was there, with the overlays from `site`. `ref` is the
+  release tag the tree is at (links into f name it, and version.json
+  records it) and `commit` its commit. Returns the {repository path:
+  output path} map of what was published."""
   placed = placement(candidates(root))
   titles = {p: title_anchor((root / p).read_text(encoding="utf-8"))
             for p in placed}
   linker = Linker(placed, lambda p: (root / p).exists(),
-                  lambda p: (root / p).is_dir(), titles.get)
+                  lambda p: (root / p).is_dir(), titles.get, ref=ref)
   if out.exists():
     shutil.rmtree(out)
   for repo_path, out_path in placed.items():
@@ -236,29 +273,74 @@ def generate(root, out):
     dest = out / out_path
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(linker.page(text, repo_path), encoding="utf-8")
-  for instance in ROUTES:
-    for image in sorted((root / "docs" / "img").glob("*")):
-      if image.suffix in IMAGES:
-        dest = out / instance / "img" / image.name
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(image, dest)
+  images = with_dark(p for p in sorted((root / "docs" / "img").glob("*"))
+                     if p.suffix in IMAGES)
+  for directory in [*(out / i / "img" for i in ROUTES),
+                    out / "static" / STATIC_IMG]:
+    directory.mkdir(parents=True, exist_ok=True)
+    for name, image in images.items():
+      shutil.copyfile(image, directory / name)
   for site_dir, instance in OVERLAYS.items():
-    src = root / site_dir
+    src = site / site_dir
     if src.is_dir():
       shutil.copytree(src, out / instance, dirs_exist_ok=True)
+  (out / "static" / "version.json").write_text(
+    json.dumps({"f": ref, "commit": commit}) + "\n", encoding="utf-8")
   return placed
+
+def head_commit(root, run=f_release.run):
+  """The commit the checkout at `root` is at, or None."""
+  try:
+    return run(["git", "-C", str(root), "rev-parse", "HEAD"]).stdout.strip()
+  except (subprocess.CalledProcessError, FileNotFoundError):
+    return None
+
+def resolve_f(arg, env=os.environ, fetch=f_release.fetch,
+              latest=f_release.latest_tag, tag_of=f_release.checkout_tag):
+  """(f's tree, its ref) to build from.
+
+  `arg` (--f) or F_DIR names a checkout; its ref is F_REF, else the
+  release tag it is at, else UNRELEASED_REF. Without either, f's latest
+  release is cloned into .f/ (kept when it is there already); offline,
+  an existing .f/ is used as it is, with a warning.
+  """
+  given = arg or env.get("F_DIR")
+  if given:
+    root = pathlib.Path(given).resolve()
+    if not (root / "docs").is_dir():
+      raise SystemExit(f"site_docs: {root} is not a checkout of f")
+    return root, env.get("F_REF") or tag_of(root) or UNRELEASED_REF
+  root = f_release.DEFAULT_DEST
+  try:
+    tag = env.get("F_REF") or latest()
+    fetch(tag, root)
+  except (subprocess.CalledProcessError, SystemExit) as e:
+    have = tag_of(root) if (root / "docs").is_dir() else None
+    if not have:
+      raise SystemExit(f"site_docs: cannot fetch f's latest release: {e}")
+    print(f"site_docs: cannot fetch f's latest release ({e}); using "
+          f"{have} in {root}", file=sys.stderr)
+    return root, have
+  return root, tag
 
 def main(argv=None):
   """Generate the site's documentation."""
   ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-  ap.add_argument("--root", type=pathlib.Path, default=REPO)
-  ap.add_argument("--out", type=pathlib.Path, default=None,
-                  help="Default: <root>/site/.generated")
+  ap.add_argument("--f", dest="f_dir", default=None,
+                  help="A checkout of f (default: F_DIR, else f's latest "
+                       "release fetched into .f/)")
+  ap.add_argument("--ref", default=None,
+                  help="The ref links into f name (default: F_REF, else "
+                       "the checkout's release tag)")
+  ap.add_argument("--out", type=pathlib.Path, default=SITE / ".generated")
   args = ap.parse_args(argv)
-  root = args.root.resolve()
-  out = args.out or root / "site" / ".generated"
-  placed = generate(root, out)
-  print(f"site_docs: {len(placed)} pages into {out}")
+  env = dict(os.environ)
+  if args.ref:
+    env["F_REF"] = args.ref
+  root, ref = resolve_f(args.f_dir, env)
+  placed = generate(root, args.out, SITE, ref, head_commit(root))
+  print(f"site_docs: {len(placed)} pages from f {ref} ({root}) into "
+        f"{args.out}")
   return 0
 
 if __name__ == "__main__":

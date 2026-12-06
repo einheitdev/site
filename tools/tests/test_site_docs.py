@@ -1,13 +1,18 @@
-"""ci/site_docs.py: what is published, where, and how each kind of
-link is rewritten for the website."""
+"""tools/site_docs.py: what is published, where, how each kind of link
+is rewritten for the website, and which f it is built from."""
+import json
+import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import site_docs  # noqa: E402
 
-BLOB = "https://github.com/einheitdev/f/blob/master"
-TREE = "https://github.com/einheitdev/f/tree/master"
+TAG = "v0.15.1"
+BLOB = f"https://github.com/einheitdev/f/blob/{TAG}"
+TREE = f"https://github.com/einheitdev/f/tree/{TAG}"
 
 PATHS = ["docs/README.md", "docs/install.md", "docs/performance.md",
          "docs/fwl/README.md", "docs/fwl/01-first-policy.md",
@@ -23,7 +28,7 @@ def linker():
   """A Linker over the PATHS tree, with no filesystem."""
   placed = site_docs.placement(PATHS)
   return site_docs.Linker(placed, lambda p: p in FILES or p in DIRS,
-                          lambda p: p in DIRS)
+                          lambda p: p in DIRS, ref=TAG)
 
 def test_what_is_published_and_where():
   """Design notes, release notes and the working-on-f documents stay
@@ -88,7 +93,7 @@ def test_links_to_a_title_name_the_page():
   placed = site_docs.placement(PATHS)
   titles = {"docs/performance.md": "performance"}
   t = site_docs.Linker(placed, lambda p: p in FILES or p in DIRS,
-                       lambda p: p in DIRS, titles.get).target
+                       lambda p: p in DIRS, titles.get, ref=TAG).target
   assert t("#performance", "docs/performance.md") == "performance.md"
   assert t("performance.md#performance", "docs/install.md") == (
     "/benchmarks/performance/")
@@ -105,7 +110,7 @@ def test_images_are_beside_the_page():
 
 def test_left_alone():
   """External links, anchors, absolute paths and broken links (which
-  ci/check_links.py reports) are not touched."""
+  f's ci/check_links.py reports) are not touched."""
   t = linker().target
   for link in ("https://x.y/z", "mailto:a@b", "#here", "/abs", "gone.md",
                "../../outside.md"):
@@ -113,7 +118,8 @@ def test_left_alone():
 
 def test_page_rewrites_outside_code_only():
   """Fenced blocks and code spans keep their link syntax; the front
-  matter points "edit this page" at the file in the repository."""
+  matter points "edit this page" at the file on f's master, where it is
+  changed, while links name the release."""
   text = ("# T\n[a](../LICENSE) `[b](../LICENSE)`\n```\n"
           "[c](../LICENSE)\n```\n[d]: ../LICENSE\n")
   got = linker().page(text, "docs/install.md").split("\n")
@@ -125,34 +131,117 @@ def test_page_rewrites_outside_code_only():
   assert got[8] == f"[d]: {BLOB}/LICENSE"
 
 def test_generate(tmp_path):
-  """A small tree end to end: pages, images and the overlay written,
-  a stale file from the last run gone."""
-  root = tmp_path / "repo"
+  """A small tree end to end: pages, images (served from /img/f/ too)
+  and the overlay written, version.json naming the release, a stale
+  file from the last run gone."""
+  root = tmp_path / "f"
   (root / "docs" / "img").mkdir(parents=True)
-  (root / "docs" / "README.md").write_text("# D\n[p](performance.md)\n")
+  (root / "docs" / "README.md").write_text(
+    "# D\n[p](performance.md) [l](../LICENSE)\n")
   (root / "docs" / "performance.md").write_text(
     "# P\n![c](img/c.png)\n")
   (root / "docs" / "img" / "c.png").write_bytes(b"png")
   (root / "docs" / "img" / "make.py").write_text("")
   (root / "CHANGELOG.md").write_text("# Changelog\n")
-  (root / "site" / "benchmarks").mkdir(parents=True)
-  (root / "site" / "benchmarks" / "index.mdx").write_text("# B\n")
+  (root / "LICENSE").write_text("")
+  site = tmp_path / "site"
+  (site / "benchmarks").mkdir(parents=True)
+  (site / "benchmarks" / "index.mdx").write_text("# B\n")
   out = tmp_path / "out"
   (out / "docs").mkdir(parents=True)
   (out / "docs" / "stale.md").write_text("")
-  site_docs.generate(root, out)
+  site_docs.generate(root, out, site, TAG, "abc123")
   got = sorted(p.relative_to(out).as_posix()
                for p in out.rglob("*") if p.is_file())
-  assert got == ["benchmarks/img/c.png", "benchmarks/index.mdx",
-                 "benchmarks/performance.md", "docs/README.md",
-                 "docs/changelog.md", "docs/img/c.png"]
-  assert "[p](/benchmarks/performance/)" in (
-    out / "docs" / "README.md").read_text()
+  assert got == ["benchmarks/img/c-dark.png", "benchmarks/img/c.png",
+                 "benchmarks/index.mdx", "benchmarks/performance.md",
+                 "docs/README.md", "docs/changelog.md",
+                 "docs/img/c-dark.png", "docs/img/c.png",
+                 "static/img/f/c-dark.png", "static/img/f/c.png",
+                 "static/version.json"]
+  readme = (out / "docs" / "README.md").read_text()
+  assert "[p](/benchmarks/performance/)" in readme
+  assert f"[l]({BLOB}/LICENSE)" in readme
   assert "![c](img/c.png)" in (
     out / "benchmarks" / "performance.md").read_text()
+  assert json.loads((out / "static" / "version.json").read_text()) == {
+    "f": TAG, "commit": "abc123"}
 
-def test_the_repo_generates():
-  """The real docs/ is found, and nothing excluded is placed."""
-  placed = site_docs.placement(site_docs.candidates(site_docs.REPO))
+def test_a_chart_without_its_dark_drawing_has_the_light_one():
+  """A release from before the dark drawings: the light chart stands in
+  for its dark one; a dark one f has is kept, and nothing else is
+  paired."""
+  d = Path("img")
+  got = site_docs.with_dark([d / "a.png", d / "b.png", d / "b-dark.png",
+                             d / "c.svg"])
+  assert got == {"a.png": d / "a.png", "a-dark.png": d / "a.png",
+                 "b.png": d / "b.png", "b-dark.png": d / "b-dark.png",
+                 "c.svg": d / "c.svg"}
+
+def fake_f(tmp_path):
+  """A directory that looks like a checkout of f."""
+  root = tmp_path / "f"
+  (root / "docs").mkdir(parents=True)
+  return root
+
+def never(*args, **kwargs):
+  """A fetch or lookup that must not happen."""
+  raise AssertionError("not expected")
+
+def test_f_dir_is_used_as_it_is(tmp_path):
+  """F_DIR names the checkout; its ref is F_REF, else the release tag it
+  is at, else master. Nothing is fetched."""
+  root = fake_f(tmp_path)
+  env = {"F_DIR": str(root)}
+  assert site_docs.resolve_f(None, env, never, never,
+                             lambda d: "v0.15.1") == (root, "v0.15.1")
+  assert site_docs.resolve_f(None, env, never, never,
+                             lambda d: None) == (root, "master")
+  assert site_docs.resolve_f(None, {**env, "F_REF": "v0.14.0"}, never,
+                             never, lambda d: None) == (root, "v0.14.0")
+  assert site_docs.resolve_f(str(root), {}, never, never,
+                             lambda d: None) == (root, "master")
+
+def test_f_dir_must_be_a_checkout(tmp_path):
+  """A directory without docs/ is refused."""
+  with pytest.raises(SystemExit):
+    site_docs.resolve_f(str(tmp_path), {}, never, never, never)
+
+def test_by_default_the_latest_release_is_fetched():
+  """No F_DIR: the latest release, into .f/."""
+  fetched = []
+  root, ref = site_docs.resolve_f(
+    None, {}, lambda tag, dest: fetched.append((tag, dest)),
+    lambda: "v0.15.1", never)
+  assert (root, ref) == (site_docs.f_release.DEFAULT_DEST, "v0.15.1")
+  assert fetched == [("v0.15.1", site_docs.f_release.DEFAULT_DEST)]
+
+def test_offline_an_existing_release_checkout_is_used(tmp_path,
+                                                      monkeypatch, capsys):
+  """The fetch fails: the release already in .f/ is built, with a
+  warning; with none there it is an error."""
+  root = fake_f(tmp_path)
+  monkeypatch.setattr(site_docs.f_release, "DEFAULT_DEST", root)
+
+  def offline(*args):
+    raise subprocess.CalledProcessError(128, ["git"])
+  assert site_docs.resolve_f(None, {}, offline, lambda: "v0.15.1",
+                             lambda d: "v0.15.0") == (root, "v0.15.0")
+  assert "cannot fetch" in capsys.readouterr().err
+  with pytest.raises(SystemExit):
+    site_docs.resolve_f(None, {}, offline, lambda: "v0.15.1",
+                        lambda d: None)
+
+def f_checkout():
+  """A checkout of f to test against (F_DIR, else .f/), or a skip."""
+  root = Path(site_docs.os.environ.get("F_DIR")
+              or site_docs.f_release.DEFAULT_DEST)
+  if not (root / "docs").is_dir():
+    pytest.skip("no checkout of f: set F_DIR or run npm run sync")
+  return root
+
+def test_the_release_generates():
+  """f's real docs/ is found, and nothing excluded is placed."""
+  placed = site_docs.placement(site_docs.candidates(f_checkout()))
   assert "docs/README.md" in placed
   assert not any(site_docs.excluded(p) for p in placed)

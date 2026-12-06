@@ -1,4 +1,4 @@
-"""ci/apt_repo.py: when the repository is left out, and, where the
+"""tools/apt_repo.py: when the repository is left out, and, where the
 tools are installed, a real signed repository that verifies."""
 import os
 import shutil
@@ -150,3 +150,24 @@ def test_a_real_repository_verifies(tmp_path):
   for args in (["Release.gpg", "Release"], ["InRelease"]):
     subprocess.run(["gpgv", "--keyring", str(keyring), *args],
                    cwd=dist, check=True, capture_output=True)
+
+def test_downloads_are_fs_releases(tmp_path, capsys):
+  """Every release of einheitdev/f is asked for its .deb, not this
+  repository's; one without a .deb is a notice."""
+  calls = []
+
+  def run(cmd, **kwargs):
+    calls.append(cmd)
+    return subprocess.CompletedProcess(cmd, 0, "v0.15.1\nv0.1.0\n")
+
+  def download(cmd, **kwargs):
+    calls.append(cmd)
+    tag = cmd[3]
+    if tag == "v0.15.1":
+      (tmp_path / "f_0.15.1_amd64.deb").write_bytes(b"")
+      return subprocess.CompletedProcess(cmd, 0, "", "")
+    return subprocess.CompletedProcess(cmd, 1, "", "no assets match")
+  assert apt_repo.download_debs(tmp_path, run, download) == [
+    "f_0.15.1_amd64.deb"]
+  assert all(c[c.index("--repo") + 1] == "einheitdev/f" for c in calls)
+  assert "v0.1.0: no .deb downloaded" in capsys.readouterr().out

@@ -32,7 +32,7 @@ The website's full palette and type are in [site/src/css/custom.css](../site/src
 | `out/cards/` | the social cards, by [cards.py](cards.py): `og-default.svg` and `blog-<slug>.svg` and `-dark.svg` per post |
 | `fonts/` | IBM Plex Serif SemiBold Italic, for the f, with its licence |
 
-`logo.py` also copies the files the website uses into `site/static/img/` (named in `SITE_FILES`). The Helm chart's icon (`deploy/helm/f/Chart.yaml`) is `out/icon-light.svg` on `master`.
+`logo.py` also copies the files the website uses into `site/static/img/` (named in `SITE_FILES`). f's Helm chart's icon (`deploy/helm/f/Chart.yaml` in einheitdev/f) is `out/icon-light.svg` on this repository's `main`: keep that path.
 
 ## Social cards
 

@@ -15,7 +15,7 @@
     "typecheck": "tsc",
     "test": "node --test scripts/",
     "demo": "node scripts/packets_demo.mjs",
-    "sync": "python3 ../ci/site_docs.py",
+    "sync": "python3 ../tools/site_docs.py",
     "prestart": "npm run sync",
     "prebuild": "npm run sync"
   },

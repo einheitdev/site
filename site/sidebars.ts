@@ -1,7 +1,7 @@
 import type {SidebarsConfig} from '@docusaurus/plugin-content-docs';
 
-// Ids are the paths under the repository's docs/, without .md
-// (../ci/site_docs.py publishes them there; numberPrefixParser is off).
+// Ids are the paths under f's docs/, without .md
+// (../tools/site_docs.py publishes them there; numberPrefixParser is off).
 // The order follows docs/README.md.
 const sidebars: SidebarsConfig = {
   docs: [

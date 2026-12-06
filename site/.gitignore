@@ -19,6 +19,6 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# Written by ../ci/site_docs.py before every build from docs/ and
-# CHANGELOG.md, which are the only copies.
+# Written by ../tools/site_docs.py before every build from f's docs/
+# and CHANGELOG.md, which are the only copies.
 /.generated

@@ -1,30 +1,23 @@
 name: Deploy to GitHub Pages
 
-# https://einheit.dev: the Docusaurus site in site/, with docs/ and
-# CHANGELOG.md generated into it (ci/site_docs.py, npm's prebuild), and
-# the APT repository of every release's .deb at /repo (ci/apt_repo.py).
-# Modeled on hyper-derp.dev's workflow. site/README.md has how to
-# preview it and what going live takes.
+# https://einheit.dev: the Docusaurus site in site/, with the docs and
+# the changelog generated from einheitdev/f at its latest release
+# (tools/site_docs.py, npm's prebuild), and the APT repository of every
+# f release's .deb at /repo (tools/apt_repo.py). The build records the
+# release it is from as /version.json. README.md has the rest.
 
 on:
   push:
-    branches: [master]
-    paths:
-      - "site/**"
-      - "docs/**"
-      - "CHANGELOG.md"
-      - "ci/site_docs.py"
-      - "ci/apt_repo.py"
-      - ".github/workflows/pages.yml"
-  # A release made by hand. release.yml publishes with GITHUB_TOKEN,
-  # whose events start no other workflow, so its releases arrive as the
-  # workflow_run below instead.
-  release:
-    types: [published]
-  workflow_run:
-    workflows: [release]
-    types: [completed]
+    branches: [main]
   workflow_dispatch:
+  # f's release.yml sends this once a release is published (its
+  # SITE_DISPATCH_TOKEN secret).
+  repository_dispatch:
+    types: [f-release]
+  # In case that dispatch is missed: rebuilds only when f's latest
+  # release is not the one the live site says it was built from.
+  schedule:
+    - cron: "17 */6 * * *"
 
 permissions:
   contents: read
@@ -33,18 +26,57 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
+  release:
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.latest.outputs.tag }}
+      build: ${{ steps.latest.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: f's latest release, and the live site's
+        id: latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -eu
+          tag="$(python3 tools/f_release.py latest)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          build=true
+          if [ "$EVENT" = schedule ]; then
+            live="$(curl -fsSL "https://einheit.dev/version.json?t=$(date +%s)" \
+              | python3 -c 'import json, sys; print(json.load(sys.stdin)["f"])' \
+              || echo unknown)"
+            echo "f's latest release: $tag; the live site's: $live"
+            if [ "$live" = "$tag" ]; then
+              build=false
+              echo "::notice::einheit.dev is built from $tag already"
+            fi
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
   build:
-    if: >-
-      github.event_name != 'workflow_run' ||
-      github.event.workflow_run.conclusion == 'success'
+    needs: release
+    if: needs.release.outputs.build == 'true'
     # Pinned: ubuntu-latest moved to 26.04, whose image no longer
     # ships apt-ftparchive.
     runs-on: ubuntu-24.04
+    env:
+      F_DIR: ${{ github.workspace }}/.f
+      F_REF: ${{ needs.release.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Check out f ${{ needs.release.outputs.tag }}
+        uses: actions/checkout@v4
+        with:
+          repository: einheitdev/f
+          ref: ${{ needs.release.outputs.tag }}
+          path: .f
 
       - uses: actions/setup-node@v4
         with:
@@ -56,8 +88,9 @@ jobs:
         run: npm ci
         working-directory: site
 
-      # prebuild runs ci/site_docs.py first. Fails on a broken link or
-      # anchor (onBrokenLinks, onBrokenAnchors: throw).
+      # prebuild runs tools/site_docs.py first, from F_DIR at F_REF.
+      # Fails on a broken link or anchor (onBrokenLinks,
+      # onBrokenAnchors: throw).
       - name: Build site
         run: npm run build
         working-directory: site
@@ -74,7 +107,7 @@ jobs:
         env:
           APT_GPG_KEY: ${{ secrets.APT_GPG_KEY }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python3 ci/apt_repo.py --out site/build/repo
+        run: python3 tools/apt_repo.py --out site/build/repo
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

@@ -1,0 +1,9 @@
+# f's latest release, fetched by tools/site_docs.py (tools/f_release.py).
+/.f/
+# The website's dependencies and output (site/.gitignore has the rest).
+site/node_modules/
+site/build/
+site/.docusaurus/
+site/.generated/
+__pycache__/
+.pytest_cache/

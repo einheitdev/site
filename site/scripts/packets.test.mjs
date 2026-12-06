@@ -10,8 +10,15 @@ import {fileURLToPath} from 'node:url';
 import {test} from 'node:test';
 import {load} from './packets_bundle.mjs';
 
-const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)),
-                       '..', '..');
+// The checkout of f the scenes' sources are read from, as the build
+// reads it: F_DIR, else the release ../tools/site_docs.py fetched into
+// .f/ (npm run sync).
+const F_ROOT = process.env.F_DIR
+  ? path.resolve(process.env.F_DIR)
+  : path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..',
+              '.f');
+const NO_F = fs.existsSync(path.join(F_ROOT, 'docs'))
+  ? false : `no checkout of f in ${F_ROOT}: npm run sync, or set F_DIR`;
 const api = load();
 const SHAPES = ['hero', 'wall', 'layers', 'cluster'];
 
@@ -184,8 +191,9 @@ function decides(line, verdict) {
 }
 
 for (const scene of api.SCENE_ORDER) {
-  test(`${scene.id}: every line is copied from ${scene.source}`, () => {
-    const doc = fs.readFileSync(path.join(ROOT, scene.source), 'utf8')
+  test(`${scene.id}: every line is copied from ${scene.source}`,
+       {skip: NO_F}, () => {
+    const doc = fs.readFileSync(path.join(F_ROOT, scene.source), 'utf8')
       .split('\n');
     for (const line of scene.lines) {
       if (line !== '') {

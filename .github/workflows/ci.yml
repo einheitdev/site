@@ -1,0 +1,75 @@
+name: ci
+
+# The tests and a full build, against f's latest release, as
+# pages.yml builds it. No deploy.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            apt-utils dpkg-dev librsvg2-bin
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install -r brand/requirements.txt flake8
+
+      - name: f's latest release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tools/f_release.py fetch
+
+      - name: flake8
+        run: /tmp/venv/bin/flake8 tools brand
+
+      - name: pytest
+        run: /tmp/venv/bin/python -m pytest -q tools/tests brand
+
+  site:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Install
+        run: npm ci
+        working-directory: site
+
+      # Fetches f's latest release into .f/ (tools/site_docs.py).
+      - name: Sync
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm run sync
+        working-directory: site
+
+      - name: npm test
+        run: npm test
+        working-directory: site
+
+      - name: Typecheck
+        run: npm run typecheck
+        working-directory: site
+
+      # Fails on a broken link or anchor.
+      - name: Build
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm run build
+        working-directory: site

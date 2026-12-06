@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""The APT repository at https://einheit.dev/repo, from every release.
+"""The APT repository at https://einheit.dev/repo, from every f release.
 
 Run by .github/workflows/pages.yml after the site is built, into the
 site's output, so the repository is published with the site:
 
-  APT_GPG_KEY="$(cat secret.asc)" ci/apt_repo.py --out site/build/repo
+  APT_GPG_KEY="$(cat secret.asc)" GH_TOKEN=... \
+    tools/apt_repo.py --out site/build/repo
 
-Every release's `.deb` goes into pool/main, with a Packages index for
-each architecture the packages are built for (amd64 today) and a
-Release file signed with the key in APT_GPG_KEY (an armored secret
-key), as Release.gpg and InRelease. Users trust the public half,
+Every release of einheitdev/f's `.deb` goes into pool/main, with a
+Packages index for each architecture the packages are built for (amd64
+today) and a Release file signed with the key in APT_GPG_KEY (an
+armored secret key), as Release.gpg and InRelease. Users trust the public half,
 site/static/repo/key.gpg, which the site publishes as /repo/key.gpg.
 
 Not an error, so that the site still deploys, and said as a GitHub
@@ -29,6 +30,8 @@ import tempfile
 REPO = pathlib.Path(__file__).resolve().parent.parent
 PUBLIC_KEY = REPO / "site" / "static" / "repo" / "key.gpg"
 SIGNER = "ci@einheit.dev"
+# Whose releases the packages are.
+SOURCE = "einheitdev/f"
 ORIGIN = "einheit"
 LABEL = "f"
 SUITE = "stable"
@@ -86,14 +89,17 @@ def release_options(archs):
     out += ["-o", f"APT::FTPArchive::Release::{name}={value}"]
   return out
 
-def download_debs(pool, run=run):
-  """Every release's .deb into `pool`; the names downloaded."""
-  tags = run(["gh", "release", "list", "--limit", "1000", "--json",
-              "tagName", "-q", ".[].tagName"]).stdout.split()
+def download_debs(pool, run=run, download=subprocess.run):
+  """Every f release's .deb into `pool`; the names downloaded. `download`
+  runs each `gh release download`, which may fail."""
+  tags = run(["gh", "release", "list", "--repo", SOURCE, "--limit",
+              "1000", "--json", "tagName", "-q",
+              ".[].tagName"]).stdout.split()
   for tag in tags:
-    got = subprocess.run(
-      ["gh", "release", "download", tag, "--pattern", "*.deb", "--dir",
-       str(pool), "--skip-existing"], text=True, capture_output=True)
+    got = download(
+      ["gh", "release", "download", tag, "--repo", SOURCE, "--pattern",
+       "*.deb", "--dir", str(pool), "--skip-existing"],
+      text=True, capture_output=True)
     # gh exits 1 for a release with no .deb (the earliest have none).
     if got.returncode != 0:
       print(f"::notice::{tag}: no .deb downloaded: "
