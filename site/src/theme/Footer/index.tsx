@@ -36,6 +36,7 @@ const COLUMNS: Column[] = [
   {
     title: 'Community',
     links: [
+      ['About', '/about/'],
       ['GitHub', GITHUB],
       ['Contributing', `${BLOB}/CONTRIBUTING.md`],
       ['Security', `${BLOB}/SECURITY.md`],
@@ -83,7 +84,10 @@ export default function Footer(): React.ReactElement {
         ))}
       </div>
       <div className="e-footer__legal">
-        <span>© 2026 einheit</span>
+        <span>
+          © 2026 einheit. Designed and built by{' '}
+          <Link to="/about/">Karl Ruskowski</Link>
+        </span>
         <span>
           f is open source under the{' '}
           <Link to={`${BLOB}/LICENSE`}>MIT license</Link>
