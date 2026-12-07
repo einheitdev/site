@@ -836,3 +836,56 @@ button:focus-visible,
   margin: 0;
   color: var(--e-ink-2);
 }
+
+/* The search box (docusaurus-search-local): a hairline field in the
+   site's own type, not the theme's grey pill. */
+.navbar__search-input {
+  height: 2.25rem;
+  width: 11rem;
+  border: 1px solid var(--e-rule);
+  border-radius: 3px;
+  background-color: transparent;
+  color: var(--e-ink);
+  font-family: var(--e-sans);
+  font-size: 0.9rem;
+}
+
+.navbar__search-input::placeholder {
+  color: var(--e-muted);
+}
+
+.navbar__search-input:focus {
+  border-color: var(--e-ink);
+  outline: none;
+}
+
+.navbar__search kbd {
+  border: 1px solid var(--e-rule);
+  border-radius: 2px;
+  box-shadow: none;
+  background: transparent;
+  color: var(--e-muted);
+  font-family: var(--e-mono);
+  font-size: 0.7rem;
+}
+
+[class*="searchBar"] [class*="dropdownMenu"],
+[class*="searchBar"] .dropdown-menu {
+  border: 1px solid var(--e-rule);
+  border-radius: 3px;
+  background: var(--e-paper);
+  box-shadow: none;
+}
+
+[class*="searchBar"] [class*="suggestion"] {
+  font-family: var(--e-sans);
+}
+
+[class*="searchBar"] [class*="cursor"] [class*="suggestion"] {
+  background: var(--e-paper-2, rgba(128, 128, 128, 0.12));
+}
+
+[class*="searchBar"] mark {
+  background: transparent;
+  color: var(--e-red-text, var(--e-red));
+}

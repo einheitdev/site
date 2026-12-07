@@ -21,6 +21,7 @@ const sidebars: SidebarsConfig = {
         {type: 'doc', id: 'troubleshooting-kubernetes',
          label: 'Troubleshooting'},
         {type: 'doc', id: 'loadbalancer', label: 'Load balancers'},
+        {type: 'doc', id: 'ingress', label: 'Ingress and Gateway API'},
         {type: 'doc', id: 'security', label: 'Security posture'},
         {type: 'doc', id: 'kubernetes-internals', label: 'Internals'},
         {type: 'link', label: 'Conformance',

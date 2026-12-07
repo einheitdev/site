@@ -186,6 +186,26 @@ const config: Config = {
     ],
   ],
 
+  // Search runs in the browser over an index built with the site: no
+  // request leaves einheit.dev for it.
+  themes: [
+    [
+      '@easyops-cn/docusaurus-search-local',
+      {
+        hashed: true,
+        indexDocs: true,
+        indexBlog: true,
+        indexPages: true,
+        docsRouteBasePath: ['docs', 'benchmarks'],
+        docsDir: ['.generated/docs', '.generated/benchmarks'],
+        highlightSearchTermsOnTargetPage: false,
+        searchResultLimits: 8,
+        searchBarShortcutHint: true,
+        searchBarPosition: 'right',
+      },
+    ],
+  ],
+
   presets: [
     [
       'classic',
@@ -262,6 +282,10 @@ const config: Config = {
           label: 'Blog',
           position: 'left' as const,
         }] : []),
+        {
+          type: 'search',
+          position: 'right',
+        },
         {
           href: GITHUB,
           label: 'GitHub',

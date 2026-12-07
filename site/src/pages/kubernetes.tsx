@@ -4,7 +4,7 @@ import Link from '@docusaurus/Link';
 import ReleaseCode, {useRelease} from '@site/src/components/ReleaseCode';
 import {kubectlF, helm} from '@site/src/components/snippets';
 import {
-  Button, Figure, Label, More, Panel, Terminal,
+  Button, Figure, Label, More, Panel, PolicyCode, Terminal,
 } from '@site/src/components/Brand';
 import PacketField from '@site/src/components/PacketField';
 import PacketScene from '@site/src/components/PacketScene';
@@ -15,6 +15,29 @@ import {SCENES} from '@site/src/components/packets/scenes';
 
 const K8S = '/docs/kubernetes/';
 const CILIUM = '/benchmarks/performance/#f-0150-against-upstream-cilium';
+
+const LB = '/docs/loadbalancer/';
+const INGRESS = '/docs/ingress/';
+
+// docs/loadbalancer.md, "f's own addresses".
+const POOL = `apiVersion: f.einheit.dev/v1alpha1
+kind: LoadBalancerPool
+metadata:
+  name: lan
+spec:
+  addresses:
+    - 192.168.1.240-192.168.1.250
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+spec:
+  type: LoadBalancer
+  loadBalancerClass: f.einheit.dev/lb
+  selector: {app: web}
+  ports:
+    - {port: 80, targetPort: 8080}`;
 
 interface Cell {
   title: string;
@@ -72,6 +95,30 @@ const ADDS: Cell[] = [
      + 'and refused from then on, with nothing in userspace on the '
      + 'packet path.',
    to: `${K8S}#seeing-and-lifting-a-ban`, more: 'Bans'},
+];
+
+// docs/loadbalancer.md and docs/ingress.md.
+const OUTSIDE: Cell[] = [
+  {title: 'LoadBalancer addresses, with no MetalLB',
+   text: <>A <strong>LoadBalancerPool</strong> names addresses on the
+     nodes' own network. A Service asks for one by its class, one node
+     answers ARP and neighbour discovery for it, and another node takes
+     it over within about three seconds when that node fails. A cloud's
+     load balancer and MetalLB keep working unchanged.</>,
+   to: LB, more: 'LoadBalancer Services'},
+  {title: 'Under your ingress controller',
+   text: <>Tested under ingress-nginx and Envoy Gateway: an address from
+     f's pool, HTTP and HTTPS by host name, TCP, UDP and TLS passthrough
+     routes, and the real client address at the backend. Restarting f's
+     agents under load lost none of 20,000 requests.</>,
+   to: INGRESS, more: 'Ingress and Gateway API'},
+  {title: 'A firewall in front of the proxy',
+   text: <>A FirewallPolicy rate-limits and bans a source in the datapath
+     before it reaches the controller. In the test a source that hammered
+     the ingress got 12 answers and was banned; without the policy it got
+     584,760 in 21 seconds.</>,
+   to: `${INGRESS}#what-f-adds-in-front-of-the-proxy`,
+   more: 'Guarding an ingress'},
 ];
 
 function Cells({cells, two}: {
@@ -182,7 +229,29 @@ export default function Kubernetes(): React.ReactElement {
         <section className="e-section">
           <div className="e-wrap e-split">
             <div>
-              <Label index="05">Conformance</Label>
+              <Label index="05">From outside the cluster</Label>
+              <h2 className="e-h2">
+                An address for the Service, and a firewall before the proxy.
+              </h2>
+              <p className="e-lead">
+                On bare metal f gives a LoadBalancer Service its address
+                and brings its packets to a node. Your ingress controller
+                runs behind it unchanged.
+              </p>
+            </div>
+            <Panel title="pool.yaml" tag="bare metal">
+              <PolicyCode source={POOL} />
+            </Panel>
+          </div>
+          <div className="e-wrap" style={{marginTop: '4rem'}}>
+            <Cells cells={OUTSIDE} />
+          </div>
+        </section>
+
+        <section className="e-section">
+          <div className="e-wrap e-split">
+            <div>
+              <Label index="06">Conformance</Label>
               <h2 className="e-h2">The upstream suites, passed and failed.</h2>
               <p className="e-lead">
                 The Kubernetes sig-network e2e suites. On kind f is the only
@@ -223,7 +292,7 @@ export default function Kubernetes(): React.ReactElement {
 
         <section className="e-section">
           <div className="e-wrap">
-            <Label index="06">Against upstream Cilium</Label>
+            <Label index="07">Against upstream Cilium</Label>
             <h2 className="e-h2">
               f 0.15.0 and Cilium 1.20.5 on GKE, with where f loses.
             </h2>
@@ -278,17 +347,19 @@ export default function Kubernetes(): React.ReactElement {
         <section className="e-section">
           <div className="e-wrap e-split">
             <div>
-              <Label index="07">Not done yet</Label>
+              <Label index="08">Not done yet</Label>
               <h2 className="e-h2">What it does not do that Cilium does.</h2>
               <p className="e-lead">
-                L7 (HTTP-aware) policy, Gateway API and Ingress, BGP,
-                cluster mesh, and a flow UI like Hubble's. f is pre-1.0: its
+                L7 (HTTP-aware) policy, serving Gateway API or Ingress
+                routes itself (it runs under a controller that does), BGP,
+                hostPort, cluster mesh, and a flow UI like Hubble's. f is
+                pre-1.0: its
                 own resources are <code>v1alpha1</code>.
               </p>
               <More to={`${K8S}#not-done-yet`}>What is not done yet</More>
             </div>
             <div>
-              <Label index="08">Install</Label>
+              <Label index="09">Install</Label>
               <h2 className="e-h2">Release {release}.</h2>
               <ReleaseCode>{kubectlF}</ReleaseCode>
               <ReleaseCode>{helm}</ReleaseCode>

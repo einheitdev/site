@@ -36,6 +36,7 @@ const COLUMNS: Column[] = [
   {
     title: 'Community',
     links: [
+      ['About', '/about/'],
       ['GitHub', GITHUB],
       ['Contributing', `${BLOB}/CONTRIBUTING.md`],
       ['Security', `${BLOB}/SECURITY.md`],
