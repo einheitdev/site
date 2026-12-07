@@ -52,6 +52,8 @@ export interface ScenePacket {
   tagAfter?: string;
   /** A place lit while it is at the gate (the table it is looked up in). */
   touch?: string;
+  /** A table that counts it as it reaches the gate (a rate). */
+  counts?: string;
   /** Places it marks when decided, until the loop starts again. */
   marks?: SceneMark[];
   /** One line on what happens, shown with the lit rule. */
@@ -102,14 +104,24 @@ export interface PacketState {
   y: number;
   alpha: number;
   red: boolean;
+  /** Let through: on its way out of the gate. */
+  pass: boolean;
   tag?: string;
 }
+
+/** A cell a table fills while the scene plays. */
+export type TrayCell = 'count' | 'entry' | 'red';
 
 /** Everything a scene shows at one time. */
 export interface SceneState {
   packets: PacketState[];
   /** Marked places: true when marked red. */
   marks: Map<string, boolean>;
+  /**
+   * What each table has taken in this loop, in order: a packet counted,
+   * an entry stored, or an entry stored in red.
+   */
+  trays: Map<string, TrayCell[]>;
   /** The place lit by the packet at the gate, if any. */
   touched: string | null;
   active: Active | null;
@@ -156,13 +168,23 @@ function lerp(a: number, b: number, u: number): number {
   return a + (b - a) * u;
 }
 
+function put(trays: Map<string, TrayCell[]>, node: string,
+             cell: TrayCell): void {
+  const cells = trays.get(node);
+  if (cells) {
+    cells.push(cell);
+  } else {
+    trays.set(node, [cell]);
+  }
+}
+
 /** Where everything in `scene` is at `t` seconds. */
 export function sceneState(scene: Scene, t: number): SceneState {
   const tau = ((t % scene.period) + scene.period) % scene.period;
   const g = scene.gate;
   const state: SceneState = {
-    packets: [], marks: new Map(), touched: null, active: null,
-    allowed: 0, dropped: 0,
+    packets: [], marks: new Map(), trays: new Map(), touched: null,
+    active: null, allowed: 0, dropped: 0,
   };
   let latest = -Infinity;
   // The packet ahead on each route, as its distance from the gate (0
@@ -196,7 +218,7 @@ export function sceneState(scene: Scene, t: number): SceneState {
     }
     if (s >= -t1 - queued && s < held + (drop ? FADE : t2)) {
       const out: PacketState = {x: g.x, y: g.y, alpha: 1, red: false,
-                                tag: p.tag};
+                                pass: false, tag: p.tag};
       if (s < 0) {
         const r = ahead.get(p.from) ?? 0;
         const u = 1 - r / d1;
@@ -231,6 +253,7 @@ export function sceneState(scene: Scene, t: number): SceneState {
         out.alpha = 1 - u;
       } else {
         const u = (s - held) / t2;
+        out.pass = true;
         out.x = lerp(g.x, to.x, u);
         out.y = lerp(g.y, to.y, u);
         out.alpha = Math.min(1, (1 - u) * 6);
@@ -245,8 +268,12 @@ export function sceneState(scene: Scene, t: number): SceneState {
         state.allowed += 1;
       }
     }
+    if (p.counts && s >= 0) {
+      put(state.trays, p.counts, 'count');
+    }
     if (p.marks && s >= held - hold) {
       for (const m of p.marks) {
+        put(state.trays, m.node, m.red ? 'red' : 'entry');
         state.marks.set(m.node, Boolean(m.red) || !!state.marks.get(m.node));
       }
     }
@@ -360,6 +387,7 @@ export function sceneRenderer(
   let palette = '';
   let ink: RGB = [17, 17, 17];
   let red: RGB = [224, 49, 43];
+  let pass: RGB = [42, 157, 143];
   let paper: RGB = [246, 246, 243];
   const looks = new Map<string, string>();
   const meshes = new Map<string, Mesh>();
@@ -400,13 +428,14 @@ export function sceneRenderer(
   };
 
   const paint = (colors: Colors): void => {
-    const k = `${colors.ink}|${colors.red}|${colors.paper}`;
+    const k = `${colors.ink}|${colors.red}|${colors.pass}|${colors.paper}`;
     if (k === palette) {
       return;
     }
     palette = k;
     ink = parseColor(colors.ink, ink);
     red = parseColor(colors.red, red);
+    pass = parseColor(colors.pass, pass);
     paper = parseColor(colors.paper, paper);
     looks.clear();
     groundKey = '';
@@ -528,8 +557,7 @@ export function sceneRenderer(
   // A table: a thin slab with its top ruled into a tray of entries, the
   // filled ones squares.
   const tray = (ctx: CanvasRenderingContext2D, n: SceneNode, x: number,
-                y: number, fade: number, filled: number,
-                redEntry: boolean): void => {
+                y: number, fade: number, taken: TrayCell[]): void => {
     const [sx, sy, sz] = boxOf(n);
     solid(ctx, x, y, sx, sy, sz, look(false, fade),
           [TRAY_COLS, TRAY_ROWS]);
@@ -538,18 +566,28 @@ export function sceneRenderer(
     let k = 0;
     for (let r = TRAY_ROWS - 1; r >= 0; r--) {
       for (let c = 0; c < TRAY_COLS; c++) {
-        const isRed = redEntry && k === filled - 1;
-        const on = k < filled;
+        const held = n.entries ?? 0;
+        const what = k < held ? 'entry' : taken[k - held];
         k += 1;
-        if (!on) {
+        if (!what) {
           continue;
         }
+        const isRed = what === 'red';
         // Centre of the cell, on the slab's top face.
         const ux = -sx / 2 + cell * (c + 0.5);
         const uz = -sz / 2 + cell * (r + 0.5);
         const uy = sy / 2;
         const cx = x + ux * ISO.ex[0] + uy * ISO.ey[0] + uz * ISO.ez[0];
         const cy = y + ux * ISO.ex[1] + uy * ISO.ey[1] + uz * ISO.ez[1];
+        if (what === 'count') {
+          // Counted, not stored: an open square.
+          const h = Math.round(across / 2);
+          ctx.strokeStyle = look(false, fade);
+          ctx.lineWidth = Math.max(1, dpr);
+          ctx.strokeRect(Math.round(cx) - h + 0.5, Math.round(cy) - h + 0.5,
+                         2 * h - 1, 2 * h - 1);
+          continue;
+        }
         square(ctx, cx, cy, across, look(isRed, isRed ? 0 : fade));
       }
     }
@@ -618,10 +656,10 @@ export function sceneRenderer(
         const lit = st.touched === n.id;
         const [sx, sy, sz] = boxOf(n);
         const b = bounds(sx, sy, sz);
-        const fade = mark !== undefined || lit ? 0 : 0.42;
+        const taken = st.trays.get(n.id) ?? [];
+        const fade = mark !== undefined || lit || taken.length ? 0 : 0.42;
         if (n.kind === 'table') {
-          const filled = (n.entries ?? 0) + (mark !== undefined ? 1 : 0);
-          tray(ctx, n, x, y, fade, filled, mark === true);
+          tray(ctx, n, x, y, fade, taken);
         } else {
           const isRed = mark === true;
           solid(ctx, x, y, sx, sy, sz, look(isRed, fade));
@@ -674,7 +712,8 @@ export function sceneRenderer(
         const x = px(p.x);
         const y = py(p.y);
         ctx.globalAlpha = p.alpha;
-        square(ctx, x, y, across * 0.86, look(p.red, 0));
+        square(ctx, x, y, across * 0.86,
+               p.pass ? css(pass) : look(p.red, 0));
         // Tags only on packets well in view, so a fading one does not
         // cross a new one's tag.
         if (p.tag && p.alpha > 0.6) {

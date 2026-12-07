@@ -42,11 +42,13 @@ body { margin: 0; font: 16px/1.6 system-ui, -apple-system, "Segoe UI",
 .light { --e-paper: #f6f6f3; --e-surface: #edede8; --e-ink: #111111;
   --e-ink-2: #3c3c3a; --e-muted: #5a5a57; --e-rule: #d4d4cf;
   --e-rule-2: #c4c4be; --e-red: #e0312b; --e-red-text: #c9302a;
+  --e-pass: #2a9d8f;
   --e-panel: #111111; --e-panel-bar: #1a1a19; --e-panel-rule: #2c2c2a;
   --e-panel-text: #f2f1ec; --e-panel-muted: #8f8e88; }
 .dark { --e-paper: #111111; --e-surface: #1a1a19; --e-ink: #f2f1ec;
   --e-ink-2: #b5b4ae; --e-muted: #8f8e88; --e-rule: #2c2c2a;
   --e-rule-2: #3a3a37; --e-red: #ff5a4e; --e-red-text: #ff5a4e;
+  --e-pass: #45c4b0;
   --e-panel: #1a1a19; --e-panel-bar: #111111; --e-panel-rule: #3a3a37;
   --e-panel-text: #f2f1ec; --e-panel-muted: #8f8e88; }
 .theme { background: var(--e-paper); color: var(--e-ink); }
@@ -303,7 +305,8 @@ for (const theme of document.querySelectorAll('.theme')) {
 // print the means at the top of the page (for headless measurement).
 function bench() {
   const colors = {ink: '#111111', ink2: '#3c3c3a', paper: '#f6f6f3',
-                  red: '#e0312b', mono: 'monospace'};
+                  red: '#e0312b', pass: '#2a9d8f',
+                  mono: 'monospace'};
   const cases = [
     ['field', 'hero', 720, 560, 2], ['field', 'hero', 720, 560, 1],
     ['field', 'hero', 1280, 560, 2], ['field', 'hero', 360, 300, 2],

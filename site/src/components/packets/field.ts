@@ -3,7 +3,8 @@
 // Structures (a gate, hosts, nodes, the plates of a policy) are
 // chamfered boxes drawn as wireframes with hatched faces (solid.ts),
 // faded towards the paper with depth; packets are single filled
-// squares, ink, and a few red (dropped). Each shape is a function that
+// squares, ink, teal once a gate has let them through, and a few red
+// (dropped). Each shape is a function that
 // places the solids and moves the packets. A frame strokes a few paths
 // for each solid and fills a square for each packet.
 
@@ -69,6 +70,8 @@ export interface Cloud {
   a: Float32Array;
   /** 1 for a red (dropped) packet. */
   red: Uint8Array;
+  /** 1 once a gate has let the packet through; step() sets it. */
+  ok: Uint8Array;
   /** A packet's size in world units. */
   sz: Float32Array;
   /** Moves what travels to where it is at `t` seconds. */
@@ -141,6 +144,7 @@ class Builder {
       z: Float32Array.from(this.z),
       a: Float32Array.from(this.a),
       red: Uint8Array.from(this.red),
+      ok: new Uint8Array(this.x.length),
       sz: Float32Array.from(this.sz),
       step: () => undefined,
       floor: null,
@@ -215,6 +219,7 @@ export function hero(q: number, seed = 7): Cloud {
         a = clamp(1 - (x - stop) / 0.9, 0, 1);
         x = stop;
       }
+      c.ok[p.i] = !c.red[p.i] && x > gv / 2 ? 1 : 0;
       c.x[p.i] = x;
       c.a[p.i] = a;
     }
@@ -265,6 +270,7 @@ export function wall(q: number, seed = 11): Cloud {
         a = clamp(1 - (x - stop) / 0.9, 0, 1);
         x = stop;
       }
+      c.ok[p.i] = !c.red[p.i] && x > half ? 1 : 0;
       c.x[p.i] = x;
       c.a[p.i] = a;
     }
@@ -313,6 +319,8 @@ export function layers(q: number, seed = 23): Cloud {
         a = clamp(1 - (p.stop - y) / 0.8, 0, 1);
         y = p.stop;
       }
+      // Through the last plate: every layer has allowed it.
+      c.ok[p.i] = !c.red[p.i] && y < plates[3].y - th / 2 ? 1 : 0;
       c.y[p.i] = y;
       c.a[p.i] = a;
     }
@@ -354,6 +362,7 @@ export function cluster(q: number, seed = 5): Cloud {
         a = clamp(1 - (u - 0.5) / 0.45, 0, 1);
         u = 0.5;
       }
+      c.ok[p.i] = !c.red[p.i] && u > 0.5 ? 1 : 0;
       c.x[p.i] = p.from[0] + (p.to[0] - p.from[0]) * u;
       c.y[p.i] = p.from[1] + (p.to[1] - p.from[1]) * u;
       c.z[p.i] = p.from[2] + (p.to[2] - p.from[2]) * u;
@@ -569,7 +578,8 @@ export function fieldRenderer(name: ShapeName, seed?: number): Renderer {
           alpha = a;
           ctx.globalAlpha = a;
         }
-        ctx.fillStyle = c.red[i] ? colors.red : colors.ink;
+        ctx.fillStyle = c.red[i] ? colors.red
+          : c.ok[i] ? colors.pass : colors.ink;
         ctx.fillRect(Math.round(sx) - size, Math.round(sy) - size,
                      2 * size, 2 * size);
       }

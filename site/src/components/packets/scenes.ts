@@ -103,26 +103,29 @@ const ban: Scene = {
   ],
   packets: [
     {at: 2.0, from: 'client', to: 'host', rules: ['allow'],
-     verdict: 'pass', tag: 'SYN', note: 'under the rate: allowed'},
+     verdict: 'pass', tag: 'SYN', counts: 'banned',
+     note: 'under the rate: allowed'},
     // The burst: SYNs leave the flood 0.2 s apart, faster than the gate
     // takes them, so they queue in front of it and go in one at a time.
     ...BURST.map((at, i) => ({
       at, from: 'flood', to: 'host', rules: ['allow'],
       verdict: 'pass' as const, hold: 0.25, queued: QUEUE * i, tag: 'SYN',
-      note: '203.0.113.9 under the rate: allowed'})),
+      counts: 'banned', note: '203.0.113.9 under the rate: allowed'})),
     {at: 5.3, from: 'flood', to: 'host', rules: ['remember', 'drop'],
      verdict: 'drop', queued: QUEUE * BURST.length, tag: 'SYN',
      touch: 'banned',
      marks: [{node: 'flood', red: true}, {node: 'banned', red: true}],
      note: 'over the rate: 203.0.113.9 is remembered, and dropped'},
     {at: 7.3, from: 'client', to: 'host', rules: ['allow'],
-     verdict: 'pass', tag: 'SYN', note: 'a different source: allowed'},
+     verdict: 'pass', tag: 'SYN', counts: 'banned',
+     note: 'a different source: allowed'},
     ...[8.3, 8.85, 9.4].map((at) => ({
       at, from: 'flood', to: 'host', rules: ['drop'],
       verdict: 'drop' as const, hold: 0.3, tag: 'SYN', touch: 'banned',
       note: '203.0.113.9 is in banned: dropped'})),
     {at: 10.2, from: 'client', to: 'host', rules: ['allow'],
-     verdict: 'pass', tag: 'SYN', note: 'not in banned: allowed'},
+     verdict: 'pass', tag: 'SYN', counts: 'banned',
+     note: 'not in banned: allowed'},
   ],
   period: 12.8,
   still: 6.5,

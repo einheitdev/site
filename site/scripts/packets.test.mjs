@@ -59,6 +59,19 @@ for (const shape of SHAPES) {
     assert.ok(red / one.n < 0.5, `red share ${red / one.n}`);
   });
 
+  test(`${shape}: packets are marked allowed past the gate, never red`, () => {
+    let ok = 0;
+    for (const t of [0, 3, 7.5, 12.5, 20]) {
+      const c = api.buildShape(shape, 1, undefined, t);
+      for (let i = 0; i < c.n; i++) {
+        assert.ok(!(c.ok[i] && c.red[i]), 'a dropped packet is not allowed');
+        ok += c.ok[i];
+      }
+      assert.ok(ok < c.n * 5, 'not every packet at every time');
+    }
+    assert.ok(ok > 0, 'some allowed');
+  });
+
   test(`${shape}: the fit holds every point, whatever the view`, () => {
     const c = api.buildShape(shape, 1);
     const e = api.extent(c);
@@ -426,6 +439,37 @@ for (const scene of api.SCENE_ORDER) {
     assert.ok(state.active.lines.length > 0);
   });
 }
+
+test('only a packet leaving the gate allowed is marked passed', () => {
+  for (const scene of Object.values(api.SCENES)) {
+    let passed = 0;
+    for (let t = 0; t < 30; t += 0.25) {
+      for (const p of api.sceneState(scene, t).packets) {
+        assert.ok(!(p.pass && p.red));
+        passed += p.pass ? 1 : 0;
+      }
+    }
+    if (scene.packets.some((p) => p.verdict === 'pass')) {
+      assert.ok(passed > 0, 'an allowed packet shows as passed');
+    }
+  }
+});
+
+test('a table shows the packets it counts, then the entry it stores', () => {
+  const scene = api.SCENES.ban;
+  const cells = (t) => api.sceneState(scene, t).trays.get('banned') ?? [];
+  assert.deepEqual(cells(1.0), []);
+  assert.deepEqual(cells(2.1), ['count']);
+  const ban = scene.packets.find((q) => q.rules.length === 2);
+  const after = cells(ban.at + 2 * api.HOLD);
+  assert.equal(after.at(-1), 'red');
+  assert.equal(after.filter((c) => c === 'count').length, 6);
+  // Later packets are counted after the entry, which keeps its cell.
+  const end = cells(scene.period - 0.1);
+  assert.deepEqual(end.slice(0, after.length), after);
+  assert.equal(end.length, 9);
+  assert.ok(end.length <= 12, 'fits the tray');
+});
 
 test('a dropped packet turns red at its last rule', () => {
   const scene = api.SCENES.ban;

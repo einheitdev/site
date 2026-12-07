@@ -14,6 +14,8 @@ export interface Colors {
   /** The ground the canvas stands on. */
   paper: string;
   red: string;
+  /** Packets a gate has let through. */
+  pass: string;
   mono: string;
 }
 
@@ -66,6 +68,7 @@ function readColors(el: Element, opts: DriveOptions): Colors {
     ink2: get('--e-ink-2', '#3c3c3a'),
     paper: get(opts.paperVar ?? '--e-paper', '#f6f6f3'),
     red: get(opts.redVar ?? '--e-red', '#e0312b'),
+    pass: get('--e-pass', '#2a9d8f'),
     mono: get('--e-mono', 'ui-monospace, monospace'),
   };
 }
