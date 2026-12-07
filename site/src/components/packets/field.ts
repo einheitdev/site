@@ -1,17 +1,16 @@
-// Packet fields: small worlds of glyphs (packets and the things they
-// meet), drawn on a 2D canvas from a view that sways slowly about the
-// vertical. Structures (a gate, hosts, nodes, the plates of a policy)
-// are see-through clouds of monospace glyphs on a lattice through
-// their volume (glyph.ts), edges densest, faded towards the paper with
-// depth; packets are single filled squares, ink, and a few red
-// (dropped). Each shape is a function that builds the points and moves
-// the ones that travel. Glyphs come from an atlas rendered once, so a
-// frame is a few thousand drawImage calls.
+// Packet fields: small worlds of packets and the things they meet,
+// drawn on a 2D canvas from a view that sways slowly about the vertical.
+// Structures (a gate, hosts, nodes, the plates of a policy) are
+// chamfered boxes drawn as wireframes with hatched faces (solid.ts),
+// faded towards the paper with depth; packets are single filled
+// squares, ink, and a few red (dropped). Each shape is a function that
+// places the solids and moves the packets. A frame strokes a few paths
+// for each solid and fills a square for each packet.
 
 import type {Colors, Renderer} from './driver';
 import {
-  GlyphAtlas, lattice, level, PACKET, SQUARE, twinkles, whenFonts,
-} from './glyph';
+  drawSolid, EDGE_LINE, HATCH_GAP, mesh, prism, type Mesh, type Put,
+} from './solid';
 import {css, mix, parseColor, type RGB} from './voxel';
 
 /** The shapes a field can take. */
@@ -38,23 +37,41 @@ export interface Floor {
   step: number;
 }
 
-/** A built shape: its points, and how the moving ones move. */
+/** A structure: a chamfered box, by its centre and its sides. */
+export interface Solid {
+  x: number;
+  y: number;
+  z: number;
+  sx: number;
+  sy: number;
+  sz: number;
+  /** The width cut from each of its edges. */
+  chamfer: number;
+  /** Its top ruled into this many tiles along x and z, if any. */
+  tiles?: [number, number];
+  /**
+   * Not a box but a prism sx thick: its outline, each corner z, y from
+   * the centre, within sz by sy.
+   */
+  profile?: number[][];
+}
+
+/** A built shape: its solids, its packets and how they move. */
 export interface Cloud {
+  /** The solids, which stand still unless step() moves them. */
+  solids: Solid[];
+  /** How many packets: the length of the arrays below. */
   n: number;
   x: Float32Array;
   y: Float32Array;
   z: Float32Array;
-  /** Opacity, 0 hides the point: packets fade in, out and when dropped. */
+  /** Opacity, 0 hides it: packets fade in, out and when dropped. */
   a: Float32Array;
   /** 1 for a red (dropped) packet. */
   red: Uint8Array;
-  /** The lattice spacing (a packet's size) in world units. */
+  /** A packet's size in world units. */
   sz: Float32Array;
-  /** Where it sits in its solid (glyph.ts: INSIDE to EDGE), or PACKET. */
-  kind: Uint8Array;
-  /** A phase, 0 to 1, for twinkling. */
-  seed: Float32Array;
-  /** Moves the travelling points to where they are at `t` seconds. */
+  /** Moves what travels to where it is at `t` seconds. */
   step(t: number): void;
   /** The ground's dots, if it stands on any. */
   floor: Floor | null;
@@ -85,8 +102,7 @@ class Builder {
   a: number[] = [];
   red: number[] = [];
   sz: number[] = [];
-  kind: number[] = [];
-  seed: number[] = [];
+  solids: Solid[] = [];
 
   /** Adds a packet of size `sz`; returns its index. */
   add(x: number, y: number, z: number, sz: number, red = 0, a = 1):
@@ -97,38 +113,28 @@ class Builder {
     this.a.push(a);
     this.red.push(red);
     this.sz.push(sz);
-    this.kind.push(PACKET);
-    this.seed.push(0);
     return this.x.length - 1;
   }
 
   /**
-   * Samples the box from (x0, y0, z0) to (x1, y1, z1) on a lattice
-   * about `g` apart (glyph.ts lattice()): its shell, and one point in
-   * three inside. Returns the points' indices.
+   * Adds the box from (x0, y0, z0) to (x1, y1, z1), its edges cut by
+   * `chamfer`, its top ruled into `tiles` if given. Returns it.
    */
   block(x0: number, x1: number, y0: number, y1: number, z0: number,
-        z1: number, g: number): number[] {
-    const l = lattice(x1 - x0, y1 - y0, z1 - z0, g);
-    const ids: number[] = [];
-    for (let i = 0; i < l.n; i++) {
-      this.x.push((x0 + x1) / 2 + l.x[i]);
-      this.y.push((y0 + y1) / 2 + l.y[i]);
-      this.z.push((z0 + z1) / 2 + l.z[i]);
-      this.a.push(1);
-      this.red.push(0);
-      this.sz.push(g);
-      this.kind.push(l.kind[i]);
-      this.seed.push(l.seed[i]);
-      ids.push(this.x.length - 1);
-    }
-    return ids;
+        z1: number, chamfer: number, tiles?: [number, number]): Solid {
+    const solid: Solid = {
+      x: (x0 + x1) / 2, y: (y0 + y1) / 2, z: (z0 + z1) / 2,
+      sx: x1 - x0, sy: y1 - y0, sz: z1 - z0, chamfer, tiles,
+    };
+    this.solids.push(solid);
+    return solid;
   }
 
   build(step: (c: Cloud, t: number) => void,
         rest: Pick<Cloud, 'tilt' | 'period' | 'spin'>
           & Partial<Pick<Cloud, 'floor' | 'links'>>): Cloud {
     const cloud: Cloud = {
+      solids: this.solids,
       n: this.x.length,
       x: Float32Array.from(this.x),
       y: Float32Array.from(this.y),
@@ -136,8 +142,6 @@ class Builder {
       a: Float32Array.from(this.a),
       red: Uint8Array.from(this.red),
       sz: Float32Array.from(this.sz),
-      kind: Uint8Array.from(this.kind),
-      seed: Float32Array.from(this.seed),
       step: () => undefined,
       floor: null,
       links: [],
@@ -156,9 +160,8 @@ function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
-// Lattice spacing (or packet size) for budget q: fewer points, further
-// apart, on a small canvas.
-function voxel(base: number, q: number): number {
+// A packet's size for budget q: fewer and larger on a small canvas.
+function packetSize(base: number, q: number): number {
   return base / Math.pow(clamp(q, 0.35, 1), 0.35);
 }
 
@@ -178,19 +181,19 @@ export function hero(q: number, seed = 7): Cloud {
   const r = rng(seed);
   const b = new Builder();
   const floor = -0.45;
-  const v = voxel(0.06, q);
+  const cut = 0.022;
   const lanes = [-0.55, 0, 0.55];
   for (const z of lanes) {
-    b.block(-1.5, -1.2, floor, floor + 0.3, z - 0.15, z + 0.15, v);
+    b.block(-1.5, -1.2, floor, floor + 0.3, z - 0.15, z + 0.15, cut);
   }
-  b.block(-v, v, floor, floor + 0.9, -0.85, 0.85, v);
-  const gv = 2 * v;
+  const gv = 0.14;
+  b.block(-gv / 2, gv / 2, floor, floor + 0.9, -0.85, 0.85, cut);
   for (const z of lanes) {
-    b.block(1.2, 1.5, floor, floor + 0.3, z - 0.15, z + 0.15, v);
+    b.block(1.2, 1.5, floor, floor + 0.3, z - 0.15, z + 0.15, cut);
   }
   const packets: Packet[] = [];
   const count = Math.max(18, Math.round(48 * q));
-  const ps = voxel(0.045, q);
+  const ps = packetSize(0.045, q);
   const heights = [floor + 0.1, floor + 0.2];
   const lz = [-0.07, 0.07];
   for (let k = 0; k < count; k++) {
@@ -227,19 +230,25 @@ export function wall(q: number, seed = 11): Cloud {
   const r = rng(seed);
   const b = new Builder();
   const floor = -0.75;
-  const v = voxel(0.065, q);
+  const cut = 0.02;
   const top = 0.55;
   const half = 0.13;
-  b.block(-half, half, floor, top, -0.85, 0.85, v);
-  // Merlons along the top, every other one of seven.
+  // One solid: the wall and, along its top, seven merlons, every other
+  // one of thirteen places.
   const mw = 1.7 / 13;
-  for (let k = 0; k < 13; k += 2) {
-    const z = -0.85 + mw * (k + 0.5);
-    b.block(-half, half, top, top + mw, z - mw / 2, z + mw / 2, v);
+  const body = b.block(-half, half, floor, top + mw, -0.85, 0.85, cut);
+  const outline = [[-0.85, floor], [0.85, floor]];
+  for (let k = 12; k >= 0; k -= 2) {
+    const z = -0.85 + mw * k;
+    outline.push([z + mw, top + mw], [z, top + mw]);
+    if (k > 0) {
+      outline.push([z, top], [z - mw, top]);
+    }
   }
+  body.profile = outline.map(([z, y]) => [z - body.z, y - body.y]);
   const packets: Packet[] = [];
   const count = Math.max(16, Math.round(44 * q));
-  const ps = voxel(0.055, q);
+  const ps = packetSize(0.055, q);
   for (let k = 0; k < count; k++) {
     const red = r() < 0.14 ? 1 : 0;
     const i = b.add(0, floor + 0.15 + r() * (top - floor - 0.3),
@@ -264,7 +273,7 @@ export function wall(q: number, seed = 11): Cloud {
 }
 
 /**
- * A policy compiled to BPF: four thin plates stacked, each a tray of
+ * A policy compiled to BPF: four thin plates stacked, each ruled into
  * tiles, with packets falling through them; the red ones stop on a
  * plate and fade.
  */
@@ -272,19 +281,18 @@ export function layers(q: number, seed = 23): Cloud {
   const r = rng(seed);
   const b = new Builder();
   const levels = [0.62, 0.2, -0.22, -0.64];
-  const v = voxel(0.075, q);
   const th = 0.07;
-  const plates: number[][] = [];
-  for (const y of levels) {
-    // Thinner than the lattice: one layer, a tray.
-    plates.push(b.block(-0.8, 0.8, y - th / 2, y + th / 2, -0.8, 0.8,
-                        Math.max(v, th * 1.01)));
-  }
   const tile = 0.2;
   const cells = Math.round(1.6 / tile);
+  const plates: Solid[] = [];
+  for (const y of levels) {
+    // Plain plates: a cut too small to see, so the edges stay sharp.
+    plates.push(b.block(-0.8, 0.8, y - th / 2, y + th / 2, -0.8, 0.8,
+                        0.002, [cells, cells]));
+  }
   const packets: (Packet & {stop: number})[] = [];
   const count = Math.max(10, Math.round(26 * q));
-  const ps = voxel(0.07, q);
+  const ps = packetSize(0.07, q);
   for (let k = 0; k < count; k++) {
     const red = r() < 0.2 ? 1 : 0;
     const x = -0.8 + tile * (Math.floor(r() * cells) + 0.5);
@@ -296,10 +304,7 @@ export function layers(q: number, seed = 23): Cloud {
   return b.build((c, t) => {
     // The plates part and close, slowly.
     for (let p = 0; p < plates.length; p++) {
-      const y = levels[p] * (1 + 0.05 * Math.sin(t * 0.4));
-      for (const i of plates[p]) {
-        c.y[i] = y;
-      }
+      plates[p].y = levels[p] * (1 + 0.05 * Math.sin(t * 0.4));
     }
     for (const p of packets) {
       let y = 1.0 - 2.0 * frac(p.phase + t * p.speed);
@@ -325,14 +330,14 @@ export function cluster(q: number, seed = 5): Cloud {
     [-0.9, 0, -0.35], [0.55, 0, -0.75], [0.85, 0, 0.55], [-0.5, 0, 0.7],
   ];
   const h = 0.24;
-  const v = voxel(0.06, q);
   for (const c of nodes) {
-    b.block(c[0] - h, c[0] + h, c[1] - h, c[1] + h, c[2] - h, c[2] + h, v);
+    b.block(c[0] - h, c[0] + h, c[1] - h, c[1] + h, c[2] - h, c[2] + h,
+            0.03);
   }
   const links = [[0, 1], [1, 2], [2, 3], [3, 0], [0, 2]];
   const packets: (Packet & {from: number[]; to: number[]})[] = [];
   const count = Math.max(10, Math.round(26 * q));
-  const ps = voxel(0.065, q);
+  const ps = packetSize(0.065, q);
   for (let i = 0; i < count; i++) {
     const [p, s] = links[i % links.length];
     const fwd = r() < 0.5;
@@ -363,7 +368,7 @@ const SHAPES: Record<ShapeName, (q: number, seed?: number) => Cloud> = {
   hero, wall, layers, cluster,
 };
 
-/** Builds a shape at voxel budget `q` (0.35 to 1) for time `t`. */
+/** Builds a shape at budget `q` (0.35 to 1) for time `t`. */
 export function buildShape(name: ShapeName, q: number, seed?: number,
                            t = 0): Cloud {
   const cloud = SHAPES[name](q, seed);
@@ -381,7 +386,8 @@ export interface Extent {
 
 /**
  * How much room `cloud` takes on screen over its sway and its packets'
- * travels, sampled at a few times: the renderer fits this box.
+ * travels, sampled at a few times: the renderer fits this box. step()
+ * has been called at other times when it returns.
  */
 export function extent(cloud: Cloud): Extent {
   let x0 = Infinity;
@@ -409,23 +415,28 @@ export function extent(cloud: Cloud): Extent {
           see(cloud.x[i], cloud.y[i], cloud.z[i], cloud.sz[i] * 1.1, theta);
         }
       }
+      for (const b of cloud.solids) {
+        for (let k = 0; k < 8; k++) {
+          see(b.x + (k & 1 ? b.sx : -b.sx) / 2,
+              b.y + (k & 2 ? b.sy : -b.sy) / 2,
+              b.z + (k & 4 ? b.sz : -b.sz) / 2, 0, theta);
+        }
+      }
     }
   }
   return {cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: x1 - x0, h: y1 - y0};
 }
 
-// Fog: the far side of a field fades towards the paper in a few steps.
-const FOG = 5;
-const FOG_MAX = 0.62;
-// A glyph's size, in CSS pixels, at most and at least.
-const GLYPH_MAX = 11;
-const GLYPH_MIN = 7.5;
+// Fog: the far side of a field fades this far towards the paper.
+const FOG_MAX = 0.5;
+// How much of what is behind a solid its faces hide.
+const FIELD_FILL = 0.3;
 // The smallest packet, across, in CSS pixels.
 const MIN_PACKET = 6;
 
 /**
  * A renderer for a field of the shape `name`: the sway, a mild
- * perspective, and glyphs denser and darker nearer the viewer.
+ * perspective, and solids fainter further from the viewer.
  */
 export function fieldRenderer(name: ShapeName, seed?: number): Renderer {
   let cloud: Cloud | null = null;
@@ -434,27 +445,19 @@ export function fieldRenderer(name: ShapeName, seed?: number): Renderer {
   let width = 1;
   let height = 1;
   let dpr = 1;
-  const atlas = new GlyphAtlas(400);
+  let scale = 1;
+  let meshes: Mesh[] = [];
+  let order: number[] = [];
   let palette = '';
-  // Colours for ink (0 to FOG-1) and red (FOG to 2 FOG-1) by fog.
-  let tints: string[] = [];
-  let fontsAsked = false;
+  let ink: RGB = [17, 17, 17];
+  let paper: RGB = [246, 246, 243];
 
   const paint = (colors: Colors): void => {
-    const key = `${colors.ink}|${colors.red}|${colors.paper}`;
-    if (key === palette) {
-      return;
-    }
-    palette = key;
-    atlas.clear();
-    const paper = parseColor(colors.paper, [246, 246, 243]);
-    const bases: RGB[] = [parseColor(colors.ink, [17, 17, 17]),
-                          parseColor(colors.red, [224, 49, 43])];
-    tints = [];
-    for (const base of bases) {
-      for (let f = 0; f < FOG; f++) {
-        tints.push(css(mix(base, paper, (f / (FOG - 1)) * FOG_MAX)));
-      }
+    const key = `${colors.ink}|${colors.paper}`;
+    if (key !== palette) {
+      palette = key;
+      ink = parseColor(colors.ink, ink);
+      paper = parseColor(colors.paper, paper);
     }
   };
 
@@ -463,13 +466,21 @@ export function fieldRenderer(name: ShapeName, seed?: number): Renderer {
       width = w;
       height = h;
       dpr = ratio;
-      // Fewer points on a small canvas: a phone gets about a third.
+      // Fewer packets on a small canvas: a phone gets about a third.
       const q = clamp(Math.round((w * h) / (620 * 500) * 4) / 4, 0.35, 1);
       if (!cloud || q !== budget) {
         budget = q;
         cloud = buildShape(name, q, seed);
         fit = extent(cloud);
       }
+      scale = Math.min((w * ratio) / fit.w, (h * ratio) / fit.h) * 0.86;
+      // The hatching is spaced for this size on screen.
+      const hatch = (HATCH_GAP * ratio) / scale;
+      meshes = cloud.solids.map((b) => b.profile
+        ? prism({profile: b.profile, sx: b.sx, chamfer: b.chamfer, hatch})
+        : mesh({sx: b.sx, sy: b.sy, sz: b.sz, chamfer: b.chamfer, hatch,
+                tiles: b.tiles}));
+      order = cloud.solids.map((_, i) => i);
     },
 
     draw(ctx: CanvasRenderingContext2D, t: number, colors: Colors): void {
@@ -477,15 +488,10 @@ export function fieldRenderer(name: ShapeName, seed?: number): Renderer {
       if (!c) {
         return;
       }
-      if (!fontsAsked) {
-        fontsAsked = true;
-        whenFonts(colors.mono, () => atlas.clear());
-      }
       paint(colors);
       c.step(t);
       const W = width * dpr;
       const H = height * dpr;
-      const scale = Math.min(W / fit.w, H / fit.h) * 0.86;
       const ox = W / 2 - fit.cx * scale;
       const oy = H / 2 - fit.cy * scale;
       const theta = viewAngle(c, t);
@@ -496,8 +502,7 @@ export function fieldRenderer(name: ShapeName, seed?: number): Renderer {
       const cam = 12;
       const reach = Math.max(fit.w, fit.h) * 0.5;
       // World to screen, with a little perspective.
-      const put = (x: number, y: number, z: number): [number, number,
-                                                       number] => {
+      const put: Put = (x, y, z) => {
         const x1 = x * ct + z * st;
         const z1 = -x * st + z * ct;
         const y2 = y * cp + z1 * sp;
@@ -521,7 +526,7 @@ export function fieldRenderer(name: ShapeName, seed?: number): Renderer {
         }
         ctx.fill();
       }
-      // The links, dashed, behind the glyphs.
+      // The links, dashed, behind the solids.
       if (c.links.length) {
         ctx.globalAlpha = 0.4;
         ctx.strokeStyle = colors.ink;
@@ -539,48 +544,36 @@ export function fieldRenderer(name: ShapeName, seed?: number): Renderer {
       }
       ctx.globalAlpha = 1;
 
-      // One glyph size for the frame: about the lattice's spacing on
-      // screen, within GLYPH_MIN and GLYPH_MAX.
-      let g = 0;
-      for (let i = 0; i < c.n && !g; i++) {
-        if (c.kind[i] !== PACKET) {
-          g = c.sz[i];
-        }
+      // The solids, furthest first, each fainter the further it is.
+      const depth = c.solids.map((b) => put(b.x, b.y, b.z)[2]);
+      order.sort((i, j) => depth[j] - depth[i]);
+      for (const i of order) {
+        const b = c.solids[i];
+        const far = clamp((depth[i] + reach) / (2 * reach), 0, 1);
+        drawSolid(ctx, meshes[i], put, b.x, b.y, b.z, {
+          color: css(mix(ink, paper, far * FOG_MAX)),
+          paper: colors.paper, fill: FIELD_FILL, line: EDGE_LINE * dpr,
+        });
       }
-      const px = Math.round(clamp(g * scale * 1.05, GLYPH_MIN * dpr,
-                                  GLYPH_MAX * dpr));
-      // Structures first, then the packets over them.
-      for (let pass = 0; pass < 2; pass++) {
-        let alpha = 1;
-        for (let i = 0; i < c.n; i++) {
-          const packet = c.kind[i] === PACKET;
-          if (packet !== (pass === 1) || c.a[i] <= 0.02) {
-            continue;
-          }
-          const [sx, sy, z2] = put(c.x[i], c.y[i], c.z[i]);
-          const far = clamp((z2 + reach) / (2 * reach), 0, 1);
-          let sprite;
-          if (packet) {
-            const size = Math.max(MIN_PACKET * dpr, c.sz[i] * scale
-                                  * cam / (cam + z2) * 1.05);
-            sprite = atlas.get(SQUARE, tints[c.red[i] * FOG],
-                               Math.round(size / 2) * 2, colors.mono);
-          } else {
-            const fog = Math.min(FOG - 1, Math.floor(far * FOG));
-            sprite = atlas.get(
-              level(c.kind[i], 1 - far, twinkles(c.seed[i], t)),
-              tints[fog], px, colors.mono);
-          }
-          const a = c.a[i] >= 0.98 ? 1 : Math.round(c.a[i] * 16) / 16;
-          if (a !== alpha) {
-            alpha = a;
-            ctx.globalAlpha = a;
-          }
-          ctx.drawImage(sprite.canvas, Math.round(sx - sprite.ox),
-                        Math.round(sy - sprite.oy));
+      // The packets over them.
+      let alpha = 1;
+      for (let i = 0; i < c.n; i++) {
+        if (c.a[i] <= 0.02) {
+          continue;
         }
-        ctx.globalAlpha = 1;
+        const [sx, sy, z2] = put(c.x[i], c.y[i], c.z[i]);
+        const size = Math.round(Math.max(
+          MIN_PACKET * dpr, c.sz[i] * scale * cam / (cam + z2) * 0.76) / 2);
+        const a = c.a[i] >= 0.98 ? 1 : Math.round(c.a[i] * 16) / 16;
+        if (a !== alpha) {
+          alpha = a;
+          ctx.globalAlpha = a;
+        }
+        ctx.fillStyle = c.red[i] ? colors.red : colors.ink;
+        ctx.fillRect(Math.round(sx) - size, Math.round(sy) - size,
+                     2 * size, 2 * size);
       }
+      ctx.globalAlpha = 1;
     },
   };
 }

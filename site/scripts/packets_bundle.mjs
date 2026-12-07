@@ -12,7 +12,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 /** The modules, in dependency order, from src/components/. */
 export const MODULES = [
-  'tokens.ts', 'packets/driver.ts', 'packets/voxel.ts', 'packets/glyph.ts',
+  'tokens.ts', 'packets/driver.ts', 'packets/voxel.ts', 'packets/solid.ts',
   'packets/field.ts',
   'packets/scene.ts', 'packets/scenes.ts',
 ];
@@ -24,9 +24,8 @@ export const NAMES = [
   'buildShape', 'extent', 'viewAngle', 'SWAY', 'fieldRenderer', 'hero',
   'wall', 'layers', 'cluster', 'sceneState', 'sceneRenderer', 'activeKey',
   'viewKey', 'decisions', 'nextStop', 'SCENES', 'SCENE_ORDER', 'SPEED',
-  'HOLD', 'FADE', 'GAP', 'FALL', 'RAMP', 'lattice', 'level', 'twinkles',
-  'GlyphAtlas', 'drawGlyphBox', 'whenFonts', 'SQUARE', 'INSIDE', 'SIDE',
-  'TOP', 'EDGE', 'PACKET',
+  'HOLD', 'FADE', 'GAP', 'FALL', 'mesh', 'prism', 'facing', 'hatchLines', 'hatchRect', 'toneOf',
+  'drawSolid', 'CLEAR', 'HATCH', 'CROSS', 'HATCH_GAP', 'OUTLINE',
 ];
 
 /** Returns the modules as one script, with no imports or exports. */

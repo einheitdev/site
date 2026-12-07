@@ -277,7 +277,7 @@ const config: Config = {
       ],
     },
     // The footer is src/theme/Footer.
-    // Paper and ink: one red for keywords, green strings, blue keys and
+    // Paper and ink: one red for keywords, green strings, ochre keys and
     // numbers, every colour at least 4.5:1 on its background (#edede8
     // light, #1a1a19 dark).
     prism: {
@@ -294,7 +294,7 @@ const config: Config = {
            style: {color: '#1d6a43'}},
           {types: ['number', 'boolean', 'constant', 'property',
                    'attr-name', 'atrule', 'tag'],
-           style: {color: '#1f4e99'}},
+           style: {color: '#855100'}},
           {types: ['function', 'class-name'],
            style: {color: '#111111', fontWeight: '600'}},
           {types: ['comment', 'block-comment', 'prolog', 'doctype',
@@ -317,7 +317,7 @@ const config: Config = {
            style: {color: '#8fd4ae'}},
           {types: ['number', 'boolean', 'constant', 'property',
                    'attr-name', 'atrule', 'tag'],
-           style: {color: '#9dbbf5'}},
+           style: {color: '#e3b55f'}},
           {types: ['function', 'class-name'],
            style: {color: '#f2f1ec', fontWeight: '600'}},
           {types: ['comment', 'block-comment', 'prolog', 'doctype',

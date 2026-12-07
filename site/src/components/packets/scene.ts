@@ -8,8 +8,8 @@
 
 import type {Colors, Renderer} from './driver';
 import {
-  drawGlyphBox, GlyphAtlas, lattice, SQUARE, whenFonts, type Lattice,
-} from './glyph';
+  drawSolid, EDGE_LINE, HATCH_GAP, mesh, type Mesh, type Put,
+} from './solid';
 import {css, ISO, mix, parseColor, type RGB} from './voxel';
 
 /** A place in a scene, in a unit square (0, 0 top left). */
@@ -18,7 +18,7 @@ export interface SceneNode {
   x: number;
   y: number;
   label: string;
-  /** A table is drawn as a tray of entries, a host as a cube. */
+  /** A table is drawn as a slab ruled into entries, a host as a cube. */
   kind?: 'host' | 'table';
   /** For a table: how many of its tray's cells hold an entry already. */
   entries?: number;
@@ -332,12 +332,15 @@ function bounds(sx: number, sy: number, sz: number): {
 // A table's tray: cells in rows and columns.
 const TRAY_COLS = 6;
 const TRAY_ROWS = 2;
+// How much of what is behind a solid its faces hide.
+const SCENE_FILL = 0.35;
 
 /**
  * A renderer for `scene`, in isometric view on a dotted floor: places
- * as see-through boxes of glyphs (a host a cube, a table a tray of
- * entries), the gate a tall slab, routes dashed, packets squares. `onView` is called with
- * the rule acting at the gate and the loop's tally whenever they change.
+ * as chamfered wireframe boxes with hatched faces (a host a cube, a
+ * table a slab ruled into entries), the gate a tall slab, routes
+ * dashed, packets squares. `onView` is called with the rule acting at
+ * the gate and the loop's tally whenever they change.
  */
 export function sceneRenderer(
   scene: Scene,
@@ -354,16 +357,12 @@ export function sceneRenderer(
   let key = '\u0000';
   let ground: HTMLCanvasElement | OffscreenCanvas | null = null;
   let groundKey = '';
-  const atlas = new GlyphAtlas(300);
-  let fontsAsked = false;
   let palette = '';
   let ink: RGB = [17, 17, 17];
   let red: RGB = [224, 49, 43];
   let paper: RGB = [246, 246, 243];
   const looks = new Map<string, string>();
-  const lattices = new Map<string, Lattice>();
-  // A glyph's size in device pixels, and the lattice's spacing.
-  let gpx = 10;
+  const meshes = new Map<string, Mesh>();
 
   const px = (x: number): number => padX + x * (W - 2 * padX);
   const py = (y: number): number => padTop + y * (H - padTop - padBottom);
@@ -379,15 +378,25 @@ export function sceneRenderer(
     return f;
   };
 
-  // The lattice of a box sx by sy by sz (screen units), made once.
-  const boxLattice = (sx: number, sy: number, sz: number): Lattice => {
-    const k = `${sx.toFixed(1)}|${sy.toFixed(1)}|${sz.toFixed(1)}`;
-    let l = lattices.get(k);
-    if (!l) {
-      l = lattice(sx, sy, sz, gpx * 1.15);
-      lattices.set(k, l);
+  // Draws the box sx by sy by sz (device pixels) centred at (x, y) on
+  // screen, its mesh made once, its top ruled into `tiles` if given.
+  const solid = (ctx: CanvasRenderingContext2D, x: number, y: number,
+                 sx: number, sy: number, sz: number, color: string,
+                 tiles?: [number, number]): void => {
+    const k = `${sx.toFixed(1)}|${sy.toFixed(1)}|${sz.toFixed(1)}|${tiles}`;
+    let m = meshes.get(k);
+    if (!m) {
+      m = mesh({sx, sy, sz, chamfer: 0.07 * U, hatch: HATCH_GAP * dpr, tiles});
+      meshes.set(k, m);
     }
-    return l;
+    const put: Put = (wx, wy, wz) => [
+      x + wx * ISO.ex[0] + wy * ISO.ey[0] + wz * ISO.ez[0],
+      y + wx * ISO.ex[1] + wy * ISO.ey[1] + wz * ISO.ez[1],
+      wz - wx - wy,
+    ];
+    drawSolid(ctx, m, put, 0, 0, 0, {
+      color, paper: css(paper), fill: SCENE_FILL, line: EDGE_LINE * dpr,
+    });
   };
 
   const paint = (colors: Colors): void => {
@@ -400,7 +409,6 @@ export function sceneRenderer(
     red = parseColor(colors.red, red);
     paper = parseColor(colors.paper, paper);
     looks.clear();
-    atlas.clear();
     groundKey = '';
   };
 
@@ -508,16 +516,25 @@ export function sceneRenderer(
     label(ctx, s, left, y, 'left');
   };
 
-  // A table: a thin slab of glyphs with a tray of entries on it, the
+  // A filled square centred at (x, y), `across` wide.
+  const square = (ctx: CanvasRenderingContext2D, x: number, y: number,
+                  across: number, color: string): void => {
+    const half = Math.round(across / 2);
+    ctx.fillStyle = color;
+    ctx.fillRect(Math.round(x) - half, Math.round(y) - half, 2 * half,
+                 2 * half);
+  };
+
+  // A table: a thin slab with its top ruled into a tray of entries, the
   // filled ones squares.
   const tray = (ctx: CanvasRenderingContext2D, n: SceneNode, x: number,
                 y: number, fade: number, filled: number,
-                redEntry: boolean, mono: string, t: number): void => {
+                redEntry: boolean): void => {
     const [sx, sy, sz] = boxOf(n);
-    drawGlyphBox(ctx, atlas, ISO, boxLattice(sx, sy, sz), x, y, gpx,
-                 look(false, fade), mono, t);
+    solid(ctx, x, y, sx, sy, sz, look(false, fade),
+          [TRAY_COLS, TRAY_ROWS]);
     const cell = sx / TRAY_COLS;
-    const across = Math.round(cell * 0.5);
+    const across = Math.round(cell * 0.3);
     let k = 0;
     for (let r = TRAY_ROWS - 1; r >= 0; r--) {
       for (let c = 0; c < TRAY_COLS; c++) {
@@ -530,13 +547,10 @@ export function sceneRenderer(
         // Centre of the cell, on the slab's top face.
         const ux = -sx / 2 + cell * (c + 0.5);
         const uz = -sz / 2 + cell * (r + 0.5);
-        const uy = sy / 2 + across / 2;
+        const uy = sy / 2;
         const cx = x + ux * ISO.ex[0] + uy * ISO.ey[0] + uz * ISO.ez[0];
         const cy = y + ux * ISO.ex[1] + uy * ISO.ey[1] + uz * ISO.ez[1];
-        const sp = atlas.get(SQUARE, look(isRed, isRed ? 0 : fade),
-                             across, mono);
-        ctx.drawImage(sp.canvas, Math.round(cx - sp.ox),
-                      Math.round(cy - sp.oy));
+        square(ctx, cx, cy, across, look(isRed, isRed ? 0 : fade));
       }
     }
   };
@@ -550,8 +564,7 @@ export function sceneRenderer(
       padX = 1.6 * U;
       padTop = 1.3 * U;
       padBottom = 2.2 * U;
-      gpx = Math.round(Math.max(7 * dpr, Math.min(10 * dpr, 0.3 * U)));
-      lattices.clear();
+      meshes.clear();
       groundKey = '';
     },
 
@@ -563,10 +576,6 @@ export function sceneRenderer(
       if (k !== key) {
         key = k;
         onView(view);
-      }
-      if (!fontsAsked) {
-        fontsAsked = true;
-        whenFonts(colors.mono, () => atlas.clear());
       }
       paint(colors);
       drawGround(colors);
@@ -612,11 +621,10 @@ export function sceneRenderer(
         const fade = mark !== undefined || lit ? 0 : 0.42;
         if (n.kind === 'table') {
           const filled = (n.entries ?? 0) + (mark !== undefined ? 1 : 0);
-          tray(ctx, n, x, y, fade, filled, mark === true, colors.mono, t);
+          tray(ctx, n, x, y, fade, filled, mark === true);
         } else {
           const isRed = mark === true;
-          drawGlyphBox(ctx, atlas, ISO, boxLattice(sx, sy, sz), x, y, gpx,
-                       look(isRed, fade), colors.mono, t);
+          solid(ctx, x, y, sx, sy, sz, look(isRed, fade));
         }
         const beside = x + b.right + 0.5 * U;
         if (n.kind === 'table'
@@ -649,11 +657,10 @@ export function sceneRenderer(
         label(ctx, text, lx, ly, align);
       }
 
-      // The gate, solid while a rule acts in it.
+      // The gate, in full ink while a rule acts in it.
       const [gsx, gsy, gsz] = gateBox();
       const gb = bounds(gsx, gsy, gsz);
-      drawGlyphBox(ctx, atlas, ISO, boxLattice(gsx, gsy, gsz), gx, gy, gpx,
-                   look(false, busy ? 0 : 0.3), colors.mono, t);
+      solid(ctx, gx, gy, gsx, gsy, gsz, look(false, busy ? 0 : 0.3));
       ctx.fillStyle = colors.ink2;
       label(ctx, scene.gate.label, gx, gy + gb.bottom + 0.4 * U, 'center');
 
@@ -667,10 +674,7 @@ export function sceneRenderer(
         const x = px(p.x);
         const y = py(p.y);
         ctx.globalAlpha = p.alpha;
-        const sp = atlas.get(SQUARE, look(p.red, 0), across * 1.2,
-                             colors.mono);
-        ctx.drawImage(sp.canvas, Math.round(x - sp.ox),
-                      Math.round(y - sp.oy));
+        square(ctx, x, y, across * 0.86, look(p.red, 0));
         // Tags only on packets well in view, so a fading one does not
         // cross a new one's tag.
         if (p.tag && p.alpha > 0.6) {

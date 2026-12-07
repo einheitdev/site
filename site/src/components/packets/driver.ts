@@ -27,9 +27,9 @@ export interface Renderer {
 
 /** How drive() runs a renderer. */
 export interface DriveOptions {
-  /** The CSS variable for the glyphs' colour. */
+  /** The CSS variable for the lines' colour. */
   inkVar?: string;
-  /** The CSS variable for the red (dropped) glyphs. */
+  /** The CSS variable for the red (dropped) packets. */
   redVar?: string;
   /** The CSS variable for the ground, for an inverted section. */
   paperVar?: string;

@@ -227,14 +227,16 @@ pre.e-panel__body {
 }
 
 /*
- * Code colours, on the ink panels (ink in both themes). FWL: keywords
- * violet, allow green, drop red (red is for drops), other actions and
- * hooks bright, packet fields cyan, numbers and calls blue, strings and
- * constants amber. Each is above 7:1 on both panels.
+ * Code colours, on the ink panels (ink in both themes): ink, the red
+ * and three earths, no blue. FWL: keywords and keys sepia, allow green,
+ * drop red (red is for drops), other actions and hooks bright, packet
+ * fields olive, numbers, strings and constants ochre, calls plain. Each
+ * is above 7:1 on both panels.
  */
 /* tokens:begin */
-.e-tok-keyword {
-  color: #b9a7f0;
+.e-tok-keyword,
+.e-tok-key {
+  color: #cdbba1;
 }
 
 .e-tok-drop,
@@ -260,19 +262,18 @@ pre.e-panel__body {
 }
 
 .e-tok-field {
-  color: #7fd3e0;
+  color: #b9c784;
 }
 
-.e-tok-key,
+.e-tok-func {
+  color: #f2f1ec;
+}
+
 .e-tok-value,
 .e-tok-number,
-.e-tok-func {
-  color: #9dbbf5;
-}
-
 .e-tok-string,
 .e-tok-const {
-  color: #e6c07b;
+  color: #e3b55f;
 }
 
 .e-tok-op {
@@ -1328,8 +1329,10 @@ pre.e-scene__code {
 }
 
 [data-theme="light"] .e-scene .e-tok-keyword,
-.light .e-scene .e-tok-keyword {
-  color: #5b3db5;
+[data-theme="light"] .e-scene .e-tok-key,
+.light .e-scene .e-tok-keyword,
+.light .e-scene .e-tok-key {
+  color: #6a573f;
 }
 
 [data-theme="light"] .e-scene .e-tok-drop,
@@ -1344,32 +1347,27 @@ pre.e-scene__code {
 
 [data-theme="light"] .e-scene .e-tok-action,
 [data-theme="light"] .e-scene .e-tok-hook,
+[data-theme="light"] .e-scene .e-tok-func,
 .light .e-scene .e-tok-action,
-.light .e-scene .e-tok-hook {
+.light .e-scene .e-tok-hook,
+.light .e-scene .e-tok-func {
   color: var(--e-ink);
 }
 
 [data-theme="light"] .e-scene .e-tok-field,
 .light .e-scene .e-tok-field {
-  color: #0b6474;
+  color: #55621a;
 }
 
-[data-theme="light"] .e-scene .e-tok-key,
 [data-theme="light"] .e-scene .e-tok-value,
 [data-theme="light"] .e-scene .e-tok-number,
-[data-theme="light"] .e-scene .e-tok-func,
-.light .e-scene .e-tok-key,
-.light .e-scene .e-tok-value,
-.light .e-scene .e-tok-number,
-.light .e-scene .e-tok-func {
-  color: #2b54a6;
-}
-
 [data-theme="light"] .e-scene .e-tok-string,
 [data-theme="light"] .e-scene .e-tok-const,
+.light .e-scene .e-tok-value,
+.light .e-scene .e-tok-number,
 .light .e-scene .e-tok-string,
 .light .e-scene .e-tok-const {
-  color: #8a5300;
+  color: #855100;
 }
 
 [data-theme="light"] .e-scene .e-tok-op,

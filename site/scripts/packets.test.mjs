@@ -38,24 +38,25 @@ for (const shape of SHAPES) {
   test(`${shape}: deterministic, finite, mostly ink`, () => {
     const one = api.buildShape(shape, 1, undefined, 12.5);
     const two = api.buildShape(shape, 1, undefined, 12.5);
-    // A lattice of glyphs: a few thousand at most, not tens of
-    // thousands, and not a handful.
-    assert.ok(one.n > 400, `${one.n} points`);
-    assert.ok(one.n < 6000, `${one.n} points`);
+    // A few solids and a few dozen packets, not thousands of points.
+    assert.ok(one.solids.length >= 1 && one.solids.length <= 12,
+              `${one.solids.length} solids`);
+    assert.ok(one.n >= 20 && one.n < 100, `${one.n} packets`);
     assert.deepEqual(Array.from(one.x), Array.from(two.x));
+    assert.deepEqual(one.solids, two.solids);
     let red = 0;
-    let packets = 0;
     for (let i = 0; i < one.n; i++) {
       assert.ok(Number.isFinite(one.x[i] + one.y[i] + one.z[i]));
       assert.ok(one.a[i] >= 0 && one.a[i] <= 1, `alpha ${one.a[i]}`);
-      assert.ok(one.sz[i] > 0 && one.kind[i] <= api.PACKET);
-      assert.ok(one.seed[i] >= 0 && one.seed[i] < 1);
+      assert.ok(one.sz[i] > 0);
       red += one.red[i];
-      packets += one.kind[i] === api.PACKET ? 1 : 0;
+    }
+    for (const b of one.solids) {
+      assert.ok(Number.isFinite(b.x + b.y + b.z));
+      assert.ok(b.sx > 0 && b.sy > 0 && b.sz > 0 && b.chamfer > 0);
     }
     assert.ok(red > 0, 'some red');
-    assert.ok(red <= packets, 'only packets are red');
-    assert.ok(red / one.n < 0.05, `red share ${red / one.n}`);
+    assert.ok(red / one.n < 0.5, `red share ${red / one.n}`);
   });
 
   test(`${shape}: the fit holds every point, whatever the view`, () => {
@@ -65,18 +66,28 @@ for (const shape of SHAPES) {
     c.step(30);
     const cp = Math.cos(c.tilt);
     const sp = Math.sin(c.tilt);
+    const inside = (x, y, z, theta) => {
+      const sx = x * Math.cos(theta) + z * Math.sin(theta);
+      const z1 = -x * Math.sin(theta) + z * Math.cos(theta);
+      const sy = -(y * cp + z1 * sp);
+      assert.ok(Math.abs(sx - e.cx) <= e.w / 2 + 1e-6, `x ${sx}`);
+      assert.ok(Math.abs(sy - e.cy) <= e.h / 2 + 1e-6, `y ${sy}`);
+    };
     for (const theta of [Math.PI / 4 - api.SWAY, Math.PI / 4 + api.SWAY]) {
       for (let i = 0; i < c.n; i++) {
-        const sx = c.x[i] * Math.cos(theta) + c.z[i] * Math.sin(theta);
-        const z1 = -c.x[i] * Math.sin(theta) + c.z[i] * Math.cos(theta);
-        const sy = -(c.y[i] * cp + z1 * sp);
-        assert.ok(Math.abs(sx - e.cx) <= e.w / 2 + 1e-6, `x ${sx}`);
-        assert.ok(Math.abs(sy - e.cy) <= e.h / 2 + 1e-6, `y ${sy}`);
+        inside(c.x[i], c.y[i], c.z[i], theta);
+      }
+      for (const b of c.solids) {
+        for (let k = 0; k < 8; k++) {
+          inside(b.x + (k & 1 ? b.sx : -b.sx) / 2,
+                 b.y + (k & 2 ? b.sy : -b.sy) / 2,
+                 b.z + (k & 4 ? b.sz : -b.sz) / 2, theta);
+        }
       }
     }
   });
 
-  test(`${shape}: fewer points on a smaller budget`, () => {
+  test(`${shape}: fewer packets on a smaller budget`, () => {
     const full = api.buildShape(shape, 1);
     const small = api.buildShape(shape, 0.35);
     assert.ok(small.n < full.n * 0.75, `${small.n} of ${full.n}`);
@@ -109,38 +120,133 @@ test('colours parse and shade lightest on top in both themes', () => {
   }
 });
 
-test('a lattice: a shell with edges marked, see-through inside', () => {
-  const l = api.lattice(1, 1, 1, 0.25);
-  const kinds = [0, 0, 0, 0];
-  for (let i = 0; i < l.n; i++) {
-    kinds[l.kind[i]] += 1;
-    assert.ok(Math.abs(l.x[i]) <= 0.5 + 1e-9);
+// The scenes' view as a Put: screen x, y and depth.
+function isoPut(x, y, z) {
+  const p = api.ISO;
+  return [x * p.ex[0] + y * p.ey[0] + z * p.ez[0],
+          x * p.ex[1] + y * p.ey[1] + z * p.ez[1], z - x - y];
+}
+
+test('a mesh: a chamfered box, every edge between two faces', () => {
+  const m = api.mesh({sx: 2, sy: 1, sz: 1, chamfer: 0.1, hatch: 0.1});
+  assert.equal(m.p.length, 24 * 3);
+  // 6 sides, 12 chamfers, 8 corners; Euler: 24 - 48 + 26 = 2.
+  assert.equal(m.faces.length, 26);
+  assert.equal(m.edges.length, 48);
+  assert.deepEqual(m.faces.map((f) => f.v.length).sort().join(''),
+                   '3'.repeat(8) + '4'.repeat(18));
+  for (const e of m.edges) {
+    assert.notEqual(e.f0, e.f1);
   }
-  // 5 points a side: 8 corners and 12 edges of 3 inner points.
-  assert.equal(kinds[api.EDGE], 8 + 12 * 3);
-  // Faces: 9 inner points each, the top's marked TOP.
-  assert.equal(kinds[api.TOP], 9);
-  assert.equal(kinds[api.SIDE], 5 * 9);
-  // A third of the 27 inside.
-  assert.equal(kinds[api.INSIDE], 9);
-  // A side thinner than the spacing is one layer.
-  const thin = api.lattice(1, 0.05, 1, 0.25);
-  assert.ok(Array.from(thin.y).every((y) => y === 0));
+  for (let i = 0; i < 24; i++) {
+    assert.ok(Math.abs(m.p[i * 3]) <= 1 + 1e-6);
+    assert.ok(Math.abs(m.p[i * 3 + 1]) <= 0.5 + 1e-6);
+  }
+  // Every corner of a face is in its plane.
+  for (const f of m.faces) {
+    const d = f.v.map((i) => m.p[i * 3] * f.n[0] + m.p[i * 3 + 1] * f.n[1]
+                      + m.p[i * 3 + 2] * f.n[2]);
+    for (const x of d) {
+      assert.ok(Math.abs(x - d[0]) < 1e-5, `${d}`);
+    }
+  }
+  // The chamfer is never more than 0.3 of the thinnest side.
+  const thin = api.mesh({sx: 1, sy: 0.1, sz: 1, chamfer: 0.2, hatch: 0.1});
+  const xs = Array.from(thin.p).filter((_, i) => i % 3 === 0);
+  assert.ok(Math.abs(Math.max(...xs.filter((x) => x < 0.5)) - 0.47) < 1e-5);
 });
 
-test('glyphs grow denser with weight and nearness', () => {
-  assert.ok(api.level(api.EDGE, 0.5) > api.level(api.SIDE, 0.5));
-  assert.ok(api.level(api.SIDE, 1) >= api.level(api.SIDE, 0));
-  assert.ok(api.level(api.INSIDE, 0) < api.level(api.EDGE, 1));
-  assert.equal(api.level(api.EDGE, 1), api.RAMP.length - 1);
-  assert.equal(api.level(api.SIDE, 0.5, true),
-               api.level(api.SIDE, 0.5) + 1);
-  // A few twinkle at a time, not many.
-  let on = 0;
-  for (let i = 0; i < 1000; i++) {
-    on += api.twinkles(i / 1000, 3.3) ? 1 : 0;
+test('shading: the top clear, z hatched, x cross-hatched', () => {
+  assert.equal(api.toneOf(1), api.CLEAR);
+  assert.equal(api.toneOf(2), api.HATCH);
+  assert.equal(api.toneOf(0), api.CROSS);
+  const one = api.hatchLines(1, 0.5, 0.1, false);
+  const two = api.hatchLines(1, 0.5, 0.1, true);
+  assert.ok(one.length > 10);
+  assert.equal(two.length, 2 * one.length);
+  for (const [u0, v0, u1, v1] of two) {
+    for (const [u, v] of [[u0, v0], [u1, v1]]) {
+      assert.ok(Math.abs(u) <= 1 + 1e-9 && Math.abs(v) <= 0.5 + 1e-9);
+    }
+    // Diagonal: as far along u as along v.
+    assert.ok(Math.abs(Math.abs(u1 - u0) - Math.abs(v1 - v0)) < 1e-9);
   }
-  assert.ok(on > 0 && on < 60, `${on} of 1000`);
+  const m = api.mesh({sx: 1, sy: 1, sz: 1, chamfer: 0.1, hatch: 0.1});
+  const side = (axis, sign) => m.faces.find((f) => f.n[axis] === sign);
+  assert.equal(side(1, 1).hatch.length, 0);
+  assert.ok(side(0, 1).hatch.length > side(2, -1).hatch.length);
+  assert.ok(side(2, -1).hatch.length > 0);
+  // Hatch lines lie on their face.
+  const right = side(0, 1).hatch;
+  for (let i = 0; i < right.length; i += 3) {
+    assert.ok(Math.abs(right[i] - 0.5) < 1e-6);
+  }
+  // A ruled top: 5 + 1 lines for 6 by 2 tiles.
+  const tray = api.mesh({sx: 6, sy: 0.3, sz: 2, chamfer: 0.05, hatch: 0.1,
+                         tiles: [6, 2]});
+  assert.equal(tray.faces.find((f) => f.n[1] === 1).hatch.length, 6 * 6);
+});
+
+test('a prism: a wall and its battlements as one closed solid', () => {
+  // A wall 4 wide and 2 high with one merlon 1 wide in the middle.
+  const profile = [[-2, -1], [2, -1], [2, 1], [0.5, 1], [0.5, 2],
+                   [-0.5, 2], [-0.5, 1], [-2, 1]];
+  const m = api.prism({profile, sx: 0.6, chamfer: 0.1, hatch: 0.1});
+  const n = profile.length;
+  assert.equal(m.p.length, 4 * n * 3);
+  // Two faces, and a chamfer, a rim and a chamfer for each side.
+  assert.equal(m.faces.length, 2 + 3 * n);
+  // Closed: every edge joins two faces, and Euler's count holds.
+  for (const e of m.edges) {
+    assert.notEqual(e.f0, e.f1);
+  }
+  assert.equal(4 * n - m.edges.length + m.faces.length, 2);
+  // Given clockwise, it is the same solid.
+  const back = api.prism({profile: [...profile].reverse(), sx: 0.6,
+                          chamfer: 0.1, hatch: 0.1});
+  assert.equal(back.faces.length, m.faces.length);
+  // In the scenes' view the front (+x) is in sight, the back is not.
+  const front = api.facing(m, isoPut);
+  m.faces.forEach((f, i) => {
+    const towards = f.n[0] + f.n[1] - f.n[2];
+    if (Math.abs(towards) > 1e-6) {
+      assert.equal(front[i], towards > 0, `${f.n}`);
+    }
+  });
+  // The front's hatching stays on it and inside the outline.
+  const face = m.faces.find((f) => f.n[0] === 1);
+  assert.ok(face.hatch.length > 0);
+  for (let i = 0; i < face.hatch.length; i += 3) {
+    const [x, y, z] = face.hatch.slice(i, i + 3);
+    assert.ok(Math.abs(x - 0.3) < 1e-6);
+    assert.ok(y <= (Math.abs(z) <= 0.4 + 1e-6 ? 1.9 : 0.9) + 1e-6,
+              `${y} at ${z}`);
+  }
+});
+
+test('hatching meets across two rectangles side by side', () => {
+  const whole = api.hatchRect(0, 2, 0, 1, 0.1, false);
+  const halves = [...api.hatchRect(0, 1, 0, 1, 0.1, false),
+                  ...api.hatchRect(1, 2, 0, 1, 0.1, false)];
+  const len = (ls) => ls.reduce(
+    (s, l) => s + Math.hypot(l[2] - l[0], l[3] - l[1]), 0);
+  assert.ok(Math.abs(len(whole) - len(halves)) < 0.1);
+});
+
+test('the faces in sight are the top, the left and the right', () => {
+  const m = api.mesh({sx: 1, sy: 1, sz: 1, chamfer: 0.1, hatch: 0.1});
+  const front = api.facing(m, isoPut);
+  m.faces.forEach((f, i) => {
+    // In sight when its normal points at the viewer.
+    const towards = f.n[0] + f.n[1] - f.n[2];
+    if (Math.abs(towards) > 1e-6) {
+      assert.equal(front[i], towards > 0, `${f.n}`);
+    }
+  });
+  // Three sides, the three chamfers between them and four corners;
+  // six more chamfers are edge on.
+  const seen = front.filter(Boolean).length;
+  assert.ok(seen >= 10 && seen <= 16, `${seen}`);
 });
 
 test('the projection shows top, left (-z) and right (+x) faces', () => {
