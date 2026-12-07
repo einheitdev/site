@@ -152,6 +152,11 @@ function Products(): React.ReactElement {
               <li>FirewallPolicy: FWL with its own packet tests</li>
               <li>FQDNPolicy: egress to DNS names, with no proxy</li>
               <li>
+                <Link to="/docs/loadbalancer/">LoadBalancer addresses</Link>
+                {' '}with no MetalLB, and a firewall in front of your{' '}
+                <Link to="/docs/ingress/">ingress controller</Link>
+              </li>
+              <li>
                 <code>kubectl f explain</code>: which policy drops a packet,
                 before it is sent
               </li>

@@ -29,6 +29,8 @@ const COLUMNS: Column[] = [
       ['Documentation', '/docs/'],
       ['Quickstart on kind', '/docs/quickstart-kind/'],
       ['Kubernetes guide', '/docs/kubernetes/'],
+      ['Load balancers', '/docs/loadbalancer/'],
+      ['Ingress', '/docs/ingress/'],
       ['Host firewall', '/docs/host-firewall/'],
       ['FWL guide', '/docs/fwl/'],
     ],

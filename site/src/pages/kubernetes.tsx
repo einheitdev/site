@@ -157,8 +157,11 @@ export default function Kubernetes(): React.ReactElement {
               <p className="e-hero__lead">
                 f replaces the CNI and kube-proxy: pod networking,
                 NetworkPolicy, Services of every type, masquerade, IPv4 and
-                IPv6, and WireGuard between nodes. Policy beyond
-                NetworkPolicy is a program, with its tests beside it.
+                IPv6, and WireGuard between nodes. On bare metal it gives{' '}
+                <Link to="/docs/loadbalancer/">LoadBalancer Services</Link>
+                {' '}their addresses and runs under your{' '}
+                <Link to="/docs/ingress/">ingress controller</Link>. Policy
+                beyond NetworkPolicy is a program, with its tests beside it.
               </p>
               <div className="e-actions">
                 <Button to="/docs/quickstart-kind/">Try it on kind</Button>
