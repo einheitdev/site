@@ -63,8 +63,8 @@ function Hero(): React.ReactElement {
             <PacketField shape="wall" />
             <h2>Firewall</h2>
             <p>
-              On a server, or as the router in front of a network. A
-              200 EUR board forwards 10 GbE in both directions.
+              On a server, or as the router in front of a network:
+              filtering, NAT, rate limits and bans in one policy.
             </p>
             <More to="/firewall/">The firewall</More>
           </div>
@@ -247,8 +247,8 @@ function Measured(): React.ReactElement {
         <div className="e-figures">
           <Figure value="10.83 Gb/s" source={{
             to: '/benchmarks/performance/', label: 'Performance'}}>
-            through a 200 EUR board, both directions at IMIX: the range
-            of appliances that cost three to eight times as much
+            forwarded in both directions at IMIX, measured against
+            RFC 2544 on a small ARM board
           </Figure>
           <Figure value="34.5-37.3%" source={{
             to: '/benchmarks/performance/#f-0150-against-upstream-cilium',

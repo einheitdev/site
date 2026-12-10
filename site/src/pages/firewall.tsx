@@ -184,7 +184,7 @@ export default function Firewall(): React.ReactElement {
         <section className="e-section">
           <div className="e-wrap">
             <Label index="05">Measured</Label>
-            <h2 className="e-h2">10 GbE on a board that costs ~200 EUR.</h2>
+            <h2 className="e-h2">10 GbE on a small ARM board.</h2>
             <p className="e-prose">
               An Orange Pi 5 Plus (RK3588) with a ConnectX 10 GbE card,
               against RFC 2544: the highest offered rate at which nothing is
