@@ -32,17 +32,21 @@ function Hero(): React.ReactElement {
       <div className="e-wrap">
         <div className="e-hero__grid">
           <div className="e-hero__text">
-            <Label>eBPF firewall and Kubernetes CNI</Label>
+            <Label>Open-source firewall and Kubernetes CNI</Label>
             <h1 className="e-hero__title">
-              Network policy you can test before it runs.
+              Firewall rules you can read.
             </h1>
             <p className="e-hero__lead">
-              einheit f compiles your policy to BPF, proves it against test
-              cases, and runs it on a Linux box or as your cluster's CNI.
+              f is a firewall for Linux servers and routers, and the
+              network of a Kubernetes cluster. In both you say what traffic
+              may pass in FWL, a small language in which blocking a threat
+              feed or banning a flood takes a few lines.
             </p>
             <div className="e-actions">
               <Button to="/docs/quickstart-kind/">Try it on kind</Button>
-              <Button to="/docs/" kind="secondary">Read the docs</Button>
+              <Button to="/docs/host-firewall/" kind="secondary">
+                Set up a firewall
+              </Button>
             </div>
             <p className="e-hero__meta">
               <Link to="/docs/changelog/">Release {release}</Link>
@@ -59,8 +63,8 @@ function Hero(): React.ReactElement {
             <PacketField shape="wall" />
             <h2>Firewall</h2>
             <p>
-              On a small board or a server: the policy runs in the kernel,
-              and what it drops stops there.
+              On a server, or as the router in front of a network. A
+              200 EUR board forwards 10 GbE in both directions.
             </p>
             <More to="/firewall/">The firewall</More>
           </div>
@@ -68,8 +72,8 @@ function Hero(): React.ReactElement {
             <PacketField shape="layers" />
             <h2>Policy</h2>
             <p>
-              FWL, compiled to BPF and swapped in without dropping a
-              packet, with its tests beside it.
+              Written in FWL: short rules you can read, a whole threat
+              feed in one table, and bans the firewall learns on its own.
             </p>
             <More to="/docs/fwl/">The FWL guide</More>
           </div>
@@ -77,8 +81,9 @@ function Hero(): React.ReactElement {
             <PacketField shape="cluster" />
             <h2>Cluster</h2>
             <p>
-              The CNI and kube-proxy in one datapath, and policy that
-              says why a packet was dropped.
+              Pod networking, Services and NetworkPolicy in one piece, in
+              place of your CNI and kube-proxy. It tells you which policy
+              drops a packet.
             </p>
             <More to="/kubernetes/">The Kubernetes CNI</More>
           </div>
@@ -107,13 +112,15 @@ function Tested(): React.ReactElement {
     <section className="e-section">
       <div className="e-wrap e-split">
         <div>
-          <Label index="02">On Kubernetes</Label>
-          <h2 className="e-h2">A FirewallPolicy carries its tests.</h2>
+          <Label index="03">On Kubernetes</Label>
+          <h2 className="e-h2">A policy ships with its own tests.</h2>
           <p className="e-lead">
             From the <Link to="/docs/quickstart-kind/">quickstart</Link>:
             a ban, for a minute, on any source that opens more than four
             connections a second to the web pods. The tests ship with the
-            policy, and every node runs them before it enforces it.
+            policy, every node runs them before it enforces it, and a
+            version that fails never reaches a packet.{' '}
+            <code>kubectl f policy test</code> runs the same check in CI.
           </p>
           <More to="/docs/quickstart-kind/">Quickstart on kind</More>
         </div>
@@ -135,14 +142,14 @@ function Products(): React.ReactElement {
   return (
     <section className="e-section">
       <div className="e-wrap">
-        <Label index="03">Firewall and Kubernetes CNI</Label>
+        <Label index="02">Firewall and Kubernetes CNI</Label>
         <h2 className="e-h2">
-          One eBPF datapath and one policy language, in two places.
+          One policy language, in two places.
         </h2>
         <div className="e-grid e-grid--2">
           <article className="e-card">
             <p className="e-card__kicker">Kubernetes CNI</p>
-            <h3>Your cluster's network, with policy as tested code.</h3>
+            <h3>Your cluster's network, in one piece.</h3>
             <p>
               Pod networking, NetworkPolicy and Services of every type,
               kube-proxy optional, masquerade, IPv4 and IPv6, and WireGuard
@@ -170,9 +177,9 @@ function Products(): React.ReactElement {
             <p className="e-card__kicker">Firewall</p>
             <h3>A firewall you program, not configure.</h3>
             <p>
-              On a small board or a Debian server: you write the policy in
-              FWL, f compiles it to BPF and swaps it into the kernel without
-              dropping a packet or a connection.
+              On a small board or a Debian server, for the host itself or
+              as the router in front of a network. One FWL file holds the
+              filtering, the NAT, the rate limits and the bans.
             </p>
             <ul className="e-ticks">
               <li>Bans and rate limits learned in the kernel</li>
@@ -181,6 +188,7 @@ function Products(): React.ReactElement {
                 <code>fwl test</code> runs the policy's tests before the box
                 does
               </li>
+              <li>A new policy goes in without dropping a connection</li>
             </ul>
             <div className="e-card__links">
               <More to="/firewall/">The firewall</More>
@@ -198,61 +206,28 @@ function Products(): React.ReactElement {
 function Why(): React.ReactElement {
   return (
     <section className="e-section">
-      <div className="e-wrap">
-        <Label index="04">Why f</Label>
-        <h2 className="e-h2">Policy is a program. Test it like one.</h2>
-        <div className="e-grid e-grid--3">
-          <div className="e-point">
-            <h3>Policy as a tested program</h3>
-            <p>
-              A FirewallPolicy carries its own packet tests. Every node runs
-              them before it enforces the policy, and a version that fails
-              never reaches the datapath. <code>kubectl f policy
-              test</code> runs the same check in CI.
-            </p>
-            <Panel title="a limit of 5 instead of 3">
-              <Terminal lines={[
-                "$ sed 's/rate_limit(3/rate_limit(5/' web-guard.yaml \\",
-                '    | kubectl f policy test -',
-                'FAIL  FirewallPolicy web-guard',
-                '  refused: FirewallPolicy web-guard: 1 of 1 of its '
-                  + 'tests fail; ...',
-              ]} />
-            </Panel>
-          </div>
-          <div className="e-point">
-            <h3>Explain and simulate</h3>
-            <p>
-              <code>kubectl f explain</code> and <code>kubectl f
-              simulate</code> say what would happen to a packet and which
-              policy decides, including with policies you have not applied
-              yet.
-            </p>
-            <Panel title="no packet sent">
-              <Terminal lines={[
-                '$ kubectl f explain --from pod demo/client \\',
-                '    --to svc demo/web:80/tcp',
-                'DROPPED by NetworkPolicy demo/web-from-frontend '
-                  + '(ingress of demo/web): ...',
-              ]} />
-            </Panel>
-            <More to="/docs/explain/">Explain</More>
-          </div>
-          <div className="e-point">
-            <h3>Measured, not claimed</h3>
-            <p>
-              Every number on this site comes from a run written up with
-              its method and its caveats, and for the CNI the raw data is
-              in the repository. The write-ups say where f loses, too.
-            </p>
-            <ul className="e-ticks">
-              <li>RFC 2544 on a bench rig, for the firewall</li>
-              <li>Upstream Cilium on GKE, two pairs of clusters</li>
-              <li>The upstream sig-network e2e suites</li>
-            </ul>
-            <More to="/benchmarks/">Benchmarks</More>
-          </div>
+      <div className="e-wrap e-split">
+        <div>
+          <Label index="04">Explain</Label>
+          <h2 className="e-h2">
+            Ask which policy drops a packet, before it is sent.
+          </h2>
+          <p className="e-lead">
+            <code>kubectl f explain</code> and <code>kubectl f
+            simulate</code> say what would happen to a packet and which
+            policy decides, including with policies you have not applied
+            yet.
+          </p>
+          <More to="/docs/explain/">Explain</More>
         </div>
+        <Panel title="no packet sent">
+          <Terminal lines={[
+            '$ kubectl f explain --from pod demo/client \\',
+            '    --to svc demo/web:80/tcp',
+            'DROPPED by NetworkPolicy demo/web-from-frontend '
+              + '(ingress of demo/web): ...',
+          ]} />
+        </Panel>
       </div>
     </section>
   );
@@ -264,16 +239,16 @@ function Measured(): React.ReactElement {
       <div className="e-wrap">
         <Label index="05">Measured</Label>
         <h2 className="e-h2">Numbers with their method attached.</h2>
+        <p className="e-lead">
+          Every number on this site comes from a run written up with its
+          method and its caveats, and the write-ups say where f loses,
+          too.
+        </p>
         <div className="e-figures">
-          <Figure value="98.7%" source={{
-            to: '/benchmarks/performance/', label: 'Performance'}}>
-            of 10 GbE line at IMIX, forwarding one way on an Orange Pi 5
-            Plus, at RFC 2544's zero loss
-          </Figure>
           <Figure value="10.83 Gb/s" source={{
             to: '/benchmarks/performance/', label: 'Performance'}}>
-            both directions at IMIX, in the range of appliances that cost
-            three to eight times as much
+            through a 200 EUR board, both directions at IMIX: the range
+            of appliances that cost three to eight times as much
           </Figure>
           <Figure value="34.5-37.3%" source={{
             to: '/benchmarks/performance/#f-0150-against-upstream-cilium',
@@ -281,23 +256,10 @@ function Measured(): React.ReactElement {
             of upstream Cilium 1.20.5's memory on GKE with the same history,
             f 0.15.0 (61.6% with WireGuard)
           </Figure>
-          <Figure value="4.7-16.9%" source={{
-            to: '/benchmarks/performance/#f-0150-against-upstream-cilium',
-            label: 'Against Cilium'}}>
-            more connections a second across nodes than Cilium without
-            Hubble; its p99 was higher in three of four runs on one pair
-          </Figure>
           <Figure value="46 / 47 / 22" source={{
             to: '/benchmarks/conformance/', label: 'Conformance'}}>
             upstream NetworkPolicy, Services and DualStack specs passed,
-            none failed, on kind with 0.15.1
-          </Figure>
-          <Figure value="8,000" source={{
-            to: '/benchmarks/performance/'
-              + '#cluster-size-one-agent-against-8000-nodes-kwok',
-            label: 'Cluster size'}}>
-            simulated nodes one agent kept up with; at 5,000 a
-            NetworkPolicy is in force in 0.13 s
+            none failed, on kind with 0.16.0
           </Figure>
         </div>
         <div className="e-teaser">
@@ -401,15 +363,16 @@ function Closing(): React.ReactElement {
 export default function Home(): React.ReactElement {
   return (
     <Layout
-      title="Network policy you can test before it runs"
-      description={'einheit f compiles your policy to BPF, proves it '
-        + 'against test cases, and runs it on a Linux box or as your '
-        + "cluster's CNI. Open source, MIT licensed."}>
+      title="Firewall rules you can read"
+      description={'einheit f is an open-source firewall for Linux '
+        + 'servers and routers, and a CNI for Kubernetes. Its rules are '
+        + 'written in FWL, a small language, and tested before they run. '
+        + 'MIT licensed.'}>
       <main className="e-page">
         <Hero />
         <HowItReads />
-        <Tested />
         <Products />
+        <Tested />
         <Why />
         <Measured />
         <Install />

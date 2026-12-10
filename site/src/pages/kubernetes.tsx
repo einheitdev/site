@@ -144,24 +144,25 @@ export default function Kubernetes(): React.ReactElement {
     <Layout
       title="Kubernetes CNI"
       description={'einheit f as your cluster\'s CNI: pod networking, '
-        + 'NetworkPolicy and Services with kube-proxy optional, and '
-        + 'policy written as FWL with its own tests.'}>
+        + 'NetworkPolicy and Services in place of the CNI and '
+        + 'kube-proxy, bans and egress to DNS names, and an answer to '
+        + 'which policy drops a packet.'}>
       <main className="e-page">
         <header className="e-hero">
           <div className="e-wrap e-hero__grid">
             <div>
               <Label>Kubernetes CNI</Label>
               <h1 className="e-hero__title e-hero__title--product">
-                Your cluster's network, with policy you can test.
+                Your cluster's network, in one piece.
               </h1>
               <p className="e-hero__lead">
                 f replaces the CNI and kube-proxy: pod networking,
-                NetworkPolicy, Services of every type, masquerade, IPv4 and
-                IPv6, and WireGuard between nodes. On bare metal it gives{' '}
+                NetworkPolicy and Services of every type. It adds bans,
+                rate limits and egress to DNS names, and tells you which
+                policy drops a packet. On bare metal it gives{' '}
                 <Link to="/docs/loadbalancer/">LoadBalancer Services</Link>
                 {' '}their addresses and runs under your{' '}
-                <Link to="/docs/ingress/">ingress controller</Link>. Policy
-                beyond NetworkPolicy is a program, with its tests beside it.
+                <Link to="/docs/ingress/">ingress controller</Link>.
               </p>
               <div className="e-actions">
                 <Button to="/docs/quickstart-kind/">Try it on kind</Button>
@@ -223,7 +224,7 @@ export default function Kubernetes(): React.ReactElement {
           <div className="e-wrap">
             <Label index="04">What it adds</Label>
             <h2 className="e-h2">
-              What NetworkPolicy cannot say, and why a packet was dropped.
+              What NetworkPolicy cannot say.
             </h2>
             <Cells cells={ADDS} two />
           </div>
@@ -270,7 +271,7 @@ export default function Kubernetes(): React.ReactElement {
                 <thead>
                   <tr>
                     <th>suite</th>
-                    <th>kind, 0.15.1</th>
+                    <th>kind, 0.16.0</th>
                     <th>GKE, 0.15.0</th>
                     <th>EKS, 0.15.0</th>
                   </tr>

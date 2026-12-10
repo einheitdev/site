@@ -72,9 +72,9 @@ export default function Firewall(): React.ReactElement {
   return (
     <Layout
       title="Firewall"
-      description={'einheit f on a Linux box: you write the policy in '
-        + 'FWL, f compiles it to BPF and swaps it into the kernel without '
-        + 'dropping a packet or a connection.'}>
+      description={'einheit f on a Linux server or router: a firewall '
+        + 'whose policy you write in FWL, a small language in which a '
+        + 'ban, a rate limit or a threat feed is a few lines.'}>
       <main className="e-page">
         <header className="e-hero">
           <div className="e-wrap e-hero__grid">
@@ -84,10 +84,10 @@ export default function Firewall(): React.ReactElement {
                 A firewall you program, not configure.
               </h1>
               <p className="e-hero__lead">
-                On a small board or a Debian server in front of a network:
-                you write the policy in FWL, f compiles it to BPF and swaps
-                it into the kernel without dropping a packet or a
-                connection.
+                For a Debian server, or a small board that routes for a
+                whole network. You write what should happen to traffic in
+                FWL, where a ban, a rate limit, NAT or a threat feed is a
+                few lines each.
               </p>
               <div className="e-actions">
                 <Button to="/docs/host-firewall/">
@@ -132,7 +132,7 @@ export default function Firewall(): React.ReactElement {
           <div className="e-wrap">
             <Label index="03">FWL</Label>
             <h2 className="e-h2">
-              The policy is a program the kernel runs.
+              A flood and a threat feed, in a few lines each.
             </h2>
             <div className="e-grid e-grid--2">
               {EXAMPLES.map((e) => (
@@ -151,6 +151,8 @@ export default function Firewall(): React.ReactElement {
               limits and testing a policy before the box runs it. The same
               language runs in a{' '}
               <Link to="/kubernetes/">FirewallPolicy on Kubernetes</Link>.
+              A changed policy is swapped in without dropping a packet or
+              a connection.
             </p>
           </div>
         </section>
@@ -159,7 +161,9 @@ export default function Firewall(): React.ReactElement {
           <div className="e-wrap e-split">
             <div>
               <Label index="04">Tested before it runs</Label>
-              <h2 className="e-h2">Packets in, verdicts out, in CI.</h2>
+              <h2 className="e-h2">
+                Test a policy on a laptop, before the box loads it.
+              </h2>
               <p className="e-lead">
                 A policy comes with packet tests: this packet, on this hook,
                 is dropped; this one is allowed. <code>fwl test</code> runs

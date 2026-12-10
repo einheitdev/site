@@ -116,7 +116,7 @@ const GITHUB = 'https://github.com/einheitdev/f';
 
 const config: Config = {
   title: 'einheit f',
-  tagline: 'Network policy you can test before it runs',
+  tagline: 'Firewall rules you can read',
   favicon: 'img/favicon.ico',
 
   url: 'https://einheit.dev',
