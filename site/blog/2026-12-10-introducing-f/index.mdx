@@ -8,8 +8,9 @@ image: /img/blog/introducing-f.png
 card: hero
 ---
 
-<img className="e-card" src="/img/blog/introducing-f.png#gh-light-mode-only" alt="" width="1200" height="630" />
-<img className="e-card" src="/img/blog/introducing-f-dark.png#gh-dark-mode-only" alt="" width="1200" height="630" />
+import PostCard from '@site/src/components/PostCard';
+
+<PostCard slug="introducing-f" />
 
 einheit f (f for short) is a firewall you program, not configure. It runs on a Linux server or router, and as the network of a Kubernetes cluster, and in both places the policy is a short program in one small language, FWL. I build it, it is MIT-licensed, and as I write the release is 0.16.0.
 
