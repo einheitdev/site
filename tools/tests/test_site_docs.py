@@ -130,6 +130,33 @@ def test_page_rewrites_outside_code_only():
   assert got[6] == "[c](../LICENSE)"
   assert got[8] == f"[d]: {BLOB}/LICENSE"
 
+def test_a_terminal_session_is_marked_console():
+  """A block with no language, or text, that holds a "$ " prompt gets
+  the language console, with its indent kept; a block in another
+  language, one with no prompt, and prose are left alone."""
+  lines = [
+    "A $ in prose.",
+    "```", "$ fwl check a.fw", "ok", "```",
+    "  ```text", "  $ fwl test tests/", "  PASS", "  ```",
+    "```sh", "$ make", "```",
+    "```", "PASS  ssh.pkt", "costs $ 5", "```",
+    "~~~", "$ ls", "~~~",
+  ]
+  got = site_docs.sessions(lines)
+  assert got[1] == "```console"
+  assert got[5] == "  ```console"
+  assert got[9] == "```sh"
+  assert got[12] == "```"
+  assert got[16] == "~~~console"
+  changed = [i for i, (a, b) in enumerate(zip(lines, got)) if a != b]
+  assert changed == [1, 5, 16]
+
+def test_a_page_marks_its_sessions():
+  """page() applies it, and still leaves fenced lines unrewritten."""
+  text = "# T\n```\n$ cat [x](../LICENSE)\n```\n"
+  got = linker().page(text, "docs/install.md").split("\n")
+  assert got[4:7] == ["```console", "$ cat [x](../LICENSE)", "```"]
+
 def test_generate(tmp_path):
   """A small tree end to end: pages, images (served from /img/f/ too)
   and the overlay written, version.json naming the release, a stale

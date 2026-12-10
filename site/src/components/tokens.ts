@@ -90,6 +90,55 @@ export function fwlTokens(line: string): Token[] {
   return out;
 }
 
+// A regular expression for any of `words`, whole.
+function anyOf(words: Set<string>): RegExp {
+  return new RegExp(`\\b(?:${[...words].join('|')})\\b`);
+}
+
+/**
+ * FWL as a Prism grammar, for the docs' fenced `fwl` blocks: the same
+ * tokens fwlTokens() makes, under Prism's names where it has one
+ * (comment, string, number, keyword, constant, function, operator;
+ * variable for a packet field) and fwl-hook, fwl-drop, fwl-allow and
+ * fwl-action where it has none. Prism tries them in this order, which
+ * is fwlTokens()'s: a field or a string first, then drop and allow,
+ * actions, keywords, constants, and a call last.
+ */
+export function fwlGrammar(): Record<string, RegExp> {
+  return {
+    'comment': /#.*/,
+    'string': /"[^"]*"/,
+    'fwl-hook': /@\w+/,
+    'variable': /\bpkt(?:\.\w+)*/,
+    'number': /\b\d+(?:[.:/]\d+)*\b/,
+    'fwl-drop': /\bdrop\b/,
+    'fwl-allow': /\ballow\b/,
+    'fwl-action': anyOf(FWL_ACTIONS),
+    'keyword': anyOf(FWL_KEYWORDS),
+    'constant': anyOf(FWL_CONSTANTS),
+    'function': /\b[A-Za-z_]\w*(?=\()/,
+    'operator': /==|!=|<=|>=|=|<|>/,
+  };
+}
+
+/**
+ * A terminal session as a Prism grammar, for the docs' `console`
+ * blocks: a line that starts with "$ " is a command, with the lines it
+ * continues onto after a backslash, and its prompt apart; a line of
+ * output that opens with PASS, FAIL or DROPPED has that word marked, as
+ * the Terminal panels colour it.
+ */
+export function consoleGrammar(): Record<string, unknown> {
+  return {
+    'command': {
+      pattern: /^\$ (?:.*\\\r?\n)*.*/m,
+      inside: {prompt: /^\$ /},
+    },
+    'pass': /^[ \t]*(?:PASS|pass)\b/m,
+    'fail': /^[ \t]*(?:FAIL|DROPPED)\b/m,
+  };
+}
+
 /** YAML tokens: a comment, or a key and its value. */
 export function yamlTokens(line: string): Token[] {
   if (/^\s*#/.test(line)) {

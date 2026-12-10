@@ -73,6 +73,46 @@ function plain(text: string): string {
     .trim();
 }
 
+// The colours a code theme is made of.
+interface CodeColors {
+  sepia: string;
+  ochre: string;
+  olive: string;
+  red: string;
+  green: string;
+  ink: string;
+  quiet: string;
+  muted: string;
+}
+
+// A Prism theme's styles in `c`: one set of rules for both themes.
+function codeStyles(c: CodeColors) {
+  return [
+    {types: ['keyword', 'builtin', 'important', 'atrule', 'tag',
+             'attr-name', 'property', 'key'],
+     style: {color: c.sepia}},
+    {types: ['string', 'char', 'template-string', 'attr-value', 'regex',
+             'number', 'boolean', 'constant'],
+     style: {color: c.ochre}},
+    {types: ['variable'],
+     style: {color: c.olive}},
+    {types: ['function', 'class-name', 'fwl-action', 'fwl-hook'],
+     style: {color: c.ink, fontWeight: '600' as const}},
+    {types: ['fwl-drop', 'fail'],
+     style: {color: c.red, fontWeight: '600' as const}},
+    {types: ['fwl-allow', 'pass'],
+     style: {color: c.green, fontWeight: '600' as const}},
+    {types: ['command'],
+     style: {color: c.ink, fontWeight: '500' as const}},
+    {types: ['prompt'],
+     style: {color: c.muted, fontWeight: '400' as const}},
+    {types: ['comment', 'block-comment', 'prolog', 'doctype', 'cdata'],
+     style: {color: c.muted, fontStyle: 'italic' as const}},
+    {types: ['operator', 'punctuation'],
+     style: {color: c.quiet}},
+  ];
+}
+
 // The newest post the production build publishes, or null: its title,
 // URL, date (from the directory, YYYY-MM-DD-slug) and its description,
 // or its first paragraph when it has none.
@@ -304,55 +344,36 @@ const config: Config = {
       ],
     },
     // The footer is src/theme/Footer.
-    // Paper and ink: one red for keywords, green strings, ochre keys and
-    // numbers, every colour at least 4.5:1 on its background (#edede8
-    // light, #1a1a19 dark).
+    // Code in the docs, in the colours of the site's code panels
+    // (src/css/pages.css): keywords and keys sepia, strings, numbers and
+    // constants ochre, variables and packet fields olive, calls in ink.
+    // Red is for a drop or a failure and green for an allow or a pass,
+    // and nothing else: FWL's own tokens (fwl-*) and a terminal
+    // session's (prompt, command, pass, fail) come from the grammars in
+    // src/components/tokens.ts. Every colour is at least 4.5:1 on its
+    // background (#edede8 light, #1a1a19 dark).
     prism: {
       theme: {
         plain: {
           color: '#111111',
           backgroundColor: '#edede8',
         },
-        styles: [
-          {types: ['keyword', 'builtin', 'operator', 'important'],
-           style: {color: '#b3261e'}},
-          {types: ['string', 'char', 'template-string', 'attr-value',
-                   'regex'],
-           style: {color: '#1d6a43'}},
-          {types: ['number', 'boolean', 'constant', 'property',
-                   'attr-name', 'atrule', 'tag'],
-           style: {color: '#855100'}},
-          {types: ['function', 'class-name'],
-           style: {color: '#111111', fontWeight: '600'}},
-          {types: ['comment', 'block-comment', 'prolog', 'doctype',
-                   'cdata'],
-           style: {color: '#5a5a57', fontStyle: 'italic'}},
-          {types: ['punctuation'],
-           style: {color: '#3c3c3a'}},
-        ],
+        styles: codeStyles({
+          sepia: '#6a573f', ochre: '#855100', olive: '#55621a',
+          red: '#c0281f', green: '#1c6b43', ink: '#111111',
+          quiet: '#3c3c3a', muted: '#5a5a57',
+        }),
       },
       darkTheme: {
         plain: {
           color: '#f2f1ec',
           backgroundColor: '#1a1a19',
         },
-        styles: [
-          {types: ['keyword', 'builtin', 'operator', 'important'],
-           style: {color: '#ff6b60'}},
-          {types: ['string', 'char', 'template-string', 'attr-value',
-                   'regex'],
-           style: {color: '#8fd4ae'}},
-          {types: ['number', 'boolean', 'constant', 'property',
-                   'attr-name', 'atrule', 'tag'],
-           style: {color: '#e3b55f'}},
-          {types: ['function', 'class-name'],
-           style: {color: '#f2f1ec', fontWeight: '600'}},
-          {types: ['comment', 'block-comment', 'prolog', 'doctype',
-                   'cdata'],
-           style: {color: '#8f8e88', fontStyle: 'italic'}},
-          {types: ['punctuation'],
-           style: {color: '#b5b4ae'}},
-        ],
+        styles: codeStyles({
+          sepia: '#cdbba1', ochre: '#e3b55f', olive: '#b9c784',
+          red: '#ff6b60', green: '#8fd4ae', ink: '#f2f1ec',
+          quiet: '#b5b4ae', muted: '#8f8e88',
+        }),
       },
       additionalLanguages: ['bash', 'toml', 'ini', 'yaml', 'json'],
     },

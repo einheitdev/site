@@ -60,6 +60,14 @@ UNRELEASED_REF = "master"
 # by its tag. See redrawn().
 CHARTS = "charts"
 
+# A fence that opens a block: its indent and marker, then its language.
+OPEN_FENCE = re.compile(r"^(\s*(?:```|~~~))\s*(\S*)\s*$")
+# A command typed at a prompt, in a fenced block.
+PROMPT = re.compile(r"^\s*\$ \S")
+# The language the site highlights a terminal session as
+# (site/src/components/tokens.ts, consoleGrammar).
+SESSION = "console"
+
 # Repository paths (fnmatch patterns) that stay off the site.
 EXCLUDE = (
   # Historical design notes, kept in the repository for their
@@ -230,13 +238,39 @@ class Linker:
     out = ["---", f"custom_edit_url: {GITHUB}/edit/{EDIT_REF}/{source}",
            "---"]
     fenced = False
-    for line in text.split("\n"):
+    for line in sessions(text.split("\n")):
       if mdlinks.FENCE.match(line):
         fenced = not fenced
         out.append(line)
         continue
       out.append(line if fenced else self.line(line, source))
     return "\n".join(out)
+
+def sessions(lines):
+  """`lines` with each terminal session's fence marked `console`.
+
+  f's docs show a session as a fenced block with no language, or as
+  `text`: commands typed at a "$ " prompt, each with its output. The
+  site highlights the language `console` (the commands apart from what
+  they print), so a block of either kind that holds a prompt line gets
+  it. Every other block is left as it is.
+  """
+  out = list(lines)
+  opened = None
+  for i, line in enumerate(lines):
+    m = OPEN_FENCE.match(line)
+    if opened is None:
+      if m:
+        opened = (i, m)
+      continue
+    if not mdlinks.FENCE.match(line):
+      continue
+    at, first = opened
+    opened = None
+    if first.group(2) in ("", "text") and any(
+        PROMPT.match(body) for body in lines[at + 1:i]):
+      out[at] = f"{first.group(1)}{SESSION}"
+  return out
 
 def candidates(root):
   """Repository-relative paths of the markdown that may be published."""
