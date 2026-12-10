@@ -157,6 +157,15 @@ def test_a_page_marks_its_sessions():
   got = linker().page(text, "docs/install.md").split("\n")
   assert got[4:7] == ["```console", "$ cat [x](../LICENSE)", "```"]
 
+def test_the_docs_landing_page_has_a_description():
+  """The landing page gets a description in its front matter, quoted
+  for YAML; a page without one keeps Docusaurus's own."""
+  got = linker().page("# f: documentation\n", "docs/README.md").split("\n")
+  assert got[0] == "---" and got[3] == "---"
+  assert got[2].startswith('description: "The documentation of einheit f')
+  other = linker().page("# I\n", "docs/install.md").split("\n")
+  assert other[2] == "---"
+
 def test_generate(tmp_path):
   """A small tree end to end: pages, images (served from /img/f/ too)
   and the overlay written, version.json naming the release, a stale

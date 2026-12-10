@@ -71,7 +71,7 @@ export default function Firewall(): React.ReactElement {
   const release = useRelease();
   return (
     <Layout
-      title="Firewall"
+      title="eBPF firewall for Linux servers and routers"
       description={'einheit f on a Linux server or router: the whole '
         + 'firewall is one short program in FWL. Filtering, NAT, rate '
         + 'limits and learned bans, a few lines each.'}>

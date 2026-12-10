@@ -60,6 +60,16 @@ UNRELEASED_REF = "master"
 # by its tag. See redrawn().
 CHARTS = "charts"
 
+# A page's description for search engines and link previews, where the
+# one Docusaurus takes from its first lines says nothing: the docs'
+# landing page opens with the heading "Start here".
+DESCRIPTIONS = {
+  "docs/README.md": (
+    "The documentation of einheit f: the quickstart on kind and the "
+    "Kubernetes guide, a host firewall on Debian in ten minutes, the "
+    "appliance's first hour, and the FWL guide and reference."),
+}
+
 # A fence that opens a block: its indent and marker, then its language.
 OPEN_FENCE = re.compile(r"^(\s*(?:```|~~~))\s*(\S*)\s*$")
 # A command typed at a prompt, in a fenced block.
@@ -235,8 +245,10 @@ class Linker:
     """A published page's text: front matter that points "edit this
     page" at the real file, then the text with its links rewritten.
     Fenced code is left as it is."""
-    out = ["---", f"custom_edit_url: {GITHUB}/edit/{EDIT_REF}/{source}",
-           "---"]
+    out = ["---", f"custom_edit_url: {GITHUB}/edit/{EDIT_REF}/{source}"]
+    if source in DESCRIPTIONS:
+      out.append(f"description: {json.dumps(DESCRIPTIONS[source])}")
+    out.append("---")
     fenced = False
     for line in sessions(text.split("\n")):
       if mdlinks.FENCE.match(line):

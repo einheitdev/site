@@ -1,4 +1,5 @@
 import React from 'react';
+import Head from '@docusaurus/Head';
 import Layout from '@theme/Layout';
 import Link from '@docusaurus/Link';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
@@ -290,7 +291,33 @@ function Closing(): React.ReactElement {
   );
 }
 
+// What f is, for search engines (schema.org), beside the page's own
+// title and description.
+function structured(release: string): string {
+  return JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    'name': 'einheit f',
+    'alternateName': 'f',
+    'applicationCategory': 'SecurityApplication',
+    'applicationSubCategory': 'Firewall, Kubernetes CNI',
+    'operatingSystem': 'Linux',
+    'description': 'An open-source eBPF firewall for Linux servers and '
+      + 'routers, and a Kubernetes CNI with the same firewall built in. '
+      + 'Its policy is a short program in FWL.',
+    'url': 'https://einheit.dev/',
+    'softwareVersion': release,
+    'license': 'https://opensource.org/licenses/MIT',
+    'isAccessibleForFree': true,
+    'offers': {'@type': 'Offer', 'price': '0', 'priceCurrency': 'USD'},
+    'sameAs': ['https://github.com/einheitdev/f'],
+    'author': {'@type': 'Person', 'name': 'Karl Ruskowski',
+               'url': 'https://einheit.dev/about/'},
+  });
+}
+
 export default function Home(): React.ReactElement {
+  const release = useRelease();
   return (
     <Layout
       title="A firewall you program, not configure"
@@ -298,6 +325,9 @@ export default function Home(): React.ReactElement {
         + 'servers and routers, and a Kubernetes CNI with the same '
         + 'firewall built in. Its policy is a short program you can read '
         + 'and test. MIT licensed.'}>
+      <Head>
+        <script type="application/ld+json">{structured(release)}</script>
+      </Head>
       <main className="e-page">
         <Hero />
         <HowItReads />

@@ -145,7 +145,7 @@ export default function Kubernetes(): React.ReactElement {
   const policy = siteConfig.customFields?.heroPolicy as string;
   return (
     <Layout
-      title="Kubernetes CNI"
+      title="Kubernetes CNI with a firewall you program"
       description={'einheit f as your cluster\'s CNI: pod networking, '
         + 'NetworkPolicy and Services in place of the CNI and '
         + 'kube-proxy, with a firewall you program for what '
