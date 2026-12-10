@@ -5,7 +5,7 @@ import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import InstallTabs from '@site/src/components/InstallTabs';
 import {useRelease} from '@site/src/components/ReleaseCode';
 import {
-  Arrow, Button, Figure, Label, More, Panel, PolicyCode, Terminal,
+  Arrow, Button, Figure, Label, More, Panel, Terminal,
 } from '@site/src/components/Brand';
 import Bars from '@site/src/components/Bars';
 import PacketField from '@site/src/components/PacketField';
@@ -32,20 +32,22 @@ function Hero(): React.ReactElement {
       <div className="e-wrap">
         <div className="e-hero__grid">
           <div className="e-hero__text">
-            <Label>Open-source firewall and Kubernetes CNI</Label>
+            <Label>Open-source eBPF firewall and Kubernetes CNI</Label>
             <h1 className="e-hero__title">
-              Firewall rules you can read.
+              A firewall you program, not configure.
             </h1>
             <p className="e-hero__lead">
-              f is a firewall for Linux servers and routers, and the
-              network of a Kubernetes cluster. In both you say what traffic
-              may pass in FWL, a small language in which blocking a threat
-              feed or banning a flood takes a few lines.
+              einheit f is a firewall for Linux servers and routers, and a
+              Kubernetes CNI with the same firewall built in. Its policy is
+              a short program that can count, remember and ban, in a few
+              lines you can read.
             </p>
             <div className="e-actions">
-              <Button to="/docs/quickstart-kind/">Try it on kind</Button>
+              <Button to="/docs/quickstart-kind/">
+                Kubernetes quickstart
+              </Button>
               <Button to="/docs/host-firewall/" kind="secondary">
-                Set up a firewall
+                Firewall quickstart
               </Button>
             </div>
             <p className="e-hero__meta">
@@ -61,31 +63,33 @@ function Hero(): React.ReactElement {
         <div className="e-trio">
           <div>
             <PacketField shape="wall" />
-            <h2>Firewall</h2>
+            <h2>On a server or a router</h2>
             <p>
-              On a server, or as the router in front of a network:
-              filtering, NAT, rate limits and bans in one policy.
+              Filtering, NAT, rate limits and bans in one file, for a
+              Debian server or the box in front of a network.
             </p>
             <More to="/firewall/">The firewall</More>
           </div>
           <div>
-            <PacketField shape="layers" />
-            <h2>Policy</h2>
-            <p>
-              Written in FWL: short rules you can read, a whole threat
-              feed in one table, and bans the firewall learns on its own.
-            </p>
-            <More to="/docs/fwl/">The FWL guide</More>
-          </div>
-          <div>
             <PacketField shape="cluster" />
-            <h2>Cluster</h2>
+            <h2>In a Kubernetes cluster</h2>
             <p>
-              Pod networking, Services and NetworkPolicy in one piece, in
-              place of your CNI and kube-proxy. It tells you which policy
-              drops a packet.
+              Pod networking, NetworkPolicy and Services in place of your
+              CNI and kube-proxy, with{' '}
+              <Link to="/docs/loadbalancer/">LoadBalancer addresses</Link>
+              {' '}and a firewall before your{' '}
+              <Link to="/docs/ingress/">ingress</Link> on bare metal.
             </p>
             <More to="/kubernetes/">The Kubernetes CNI</More>
+          </div>
+          <div>
+            <PacketField shape="layers" />
+            <h2>One language for both</h2>
+            <p>
+              FWL reads top to bottom. A table holds a whole threat feed,
+              and a rule can remember a source and refuse it from then on.
+            </p>
+            <More to="/docs/fwl/">The FWL guide</More>
           </div>
         </div>
       </div>
@@ -98,136 +102,58 @@ function HowItReads(): React.ReactElement {
     <section className="e-section">
       <div className="e-wrap">
         <Label index="01">How it reads</Label>
-        <h2 className="e-h2">A few lines of FWL, and what they do.</h2>
+        <h2 className="e-h2">Read a policy. Watch it decide.</h2>
         <SceneTabs scenes={SCENE_ORDER} label="FWL examples" />
       </div>
     </section>
   );
 }
 
-function Tested(): React.ReactElement {
-  const {siteConfig} = useDocusaurusContext();
-  const policy = siteConfig.customFields?.heroPolicy as string;
-  return (
-    <section className="e-section">
-      <div className="e-wrap e-split">
-        <div>
-          <Label index="03">On Kubernetes</Label>
-          <h2 className="e-h2">A policy ships with its own tests.</h2>
-          <p className="e-lead">
-            From the <Link to="/docs/quickstart-kind/">quickstart</Link>:
-            a ban, for a minute, on any source that opens more than four
-            connections a second to the web pods. The tests ship with the
-            policy, every node runs them before it enforces it, and a
-            version that fails never reaches a packet.{' '}
-            <code>kubectl f policy test</code> runs the same check in CI.
-          </p>
-          <More to="/docs/quickstart-kind/">Quickstart on kind</More>
-        </div>
-        <Panel title="web-guard.yaml" tag="FirewallPolicy · FWL"
-               className="e-policy">
-          <PolicyCode source={policy} />
-          <Terminal lines={[
-            '$ kubectl f policy test web-guard.yaml',
-            'PASS  FirewallPolicy web-guard',
-            '  pass  four connections in a second ban the source',
-          ]} />
-        </Panel>
-      </div>
-    </section>
-  );
-}
-
-function Products(): React.ReactElement {
+function BeforeItRuns(): React.ReactElement {
   return (
     <section className="e-section">
       <div className="e-wrap">
-        <Label index="02">Firewall and Kubernetes CNI</Label>
-        <h2 className="e-h2">
-          One policy language, in two places.
-        </h2>
+        <Label index="02">Before it runs</Label>
+        <h2 className="e-h2">Know what a policy does before it runs.</h2>
         <div className="e-grid e-grid--2">
-          <article className="e-card">
-            <p className="e-card__kicker">Kubernetes CNI</p>
-            <h3>Your cluster's network, in one piece.</h3>
+          <div className="e-point">
+            <h3>Tests travel with the policy</h3>
             <p>
-              Pod networking, NetworkPolicy and Services of every type,
-              kube-proxy optional, masquerade, IPv4 and IPv6, and WireGuard
-              between nodes. On kind, GKE and EKS.
+              A policy carries packet tests: this packet is dropped, that
+              one allowed. They run on a laptop or in CI, every node runs
+              them again before it enforces a new version, and a version
+              that fails never reaches a packet.
             </p>
-            <ul className="e-ticks">
-              <li>FirewallPolicy: FWL with its own packet tests</li>
-              <li>FQDNPolicy: egress to DNS names, with no proxy</li>
-              <li>
-                <Link to="/docs/loadbalancer/">LoadBalancer addresses</Link>
-                {' '}with no MetalLB, and a firewall in front of your{' '}
-                <Link to="/docs/ingress/">ingress controller</Link>
-              </li>
-              <li>
-                <code>kubectl f explain</code>: which policy drops a packet,
-                before it is sent
-              </li>
-            </ul>
-            <div className="e-card__links">
-              <More to="/kubernetes/">The Kubernetes CNI</More>
-              <More to="/docs/quickstart-kind/">Quickstart on kind</More>
-            </div>
-          </article>
-          <article className="e-card">
-            <p className="e-card__kicker">Firewall</p>
-            <h3>A firewall you program, not configure.</h3>
+            <Panel title="a limit of 5 instead of 3">
+              <Terminal lines={[
+                "$ sed 's/rate_limit(3/rate_limit(5/' web-guard.yaml \\",
+                '    | kubectl f policy test -',
+                'FAIL  FirewallPolicy web-guard',
+                '  refused: FirewallPolicy web-guard: 1 of 1 of its '
+                  + 'tests fail; ...',
+              ]} />
+            </Panel>
+            <More to="/docs/fwl/10-testing/">Testing a policy</More>
+          </div>
+          <div className="e-point">
+            <h3>Explain says which policy decides</h3>
             <p>
-              On a small board or a Debian server, for the host itself or
-              as the router in front of a network. One FWL file holds the
-              filtering, the NAT, the rate limits and the bans.
+              <code>kubectl f explain</code> says what would happen to a
+              packet and which policy decides, before the packet is sent.
+              {' '}<code>kubectl f simulate</code> asks the same of
+              policies you have not applied yet.
             </p>
-            <ul className="e-ticks">
-              <li>Bans and rate limits learned in the kernel</li>
-              <li>A threat feed is one lookup, however long</li>
-              <li>
-                <code>fwl test</code> runs the policy's tests before the box
-                does
-              </li>
-              <li>A new policy goes in without dropping a connection</li>
-            </ul>
-            <div className="e-card__links">
-              <More to="/firewall/">The firewall</More>
-              <More to="/docs/host-firewall/">
-                Host firewall in ten minutes
-              </More>
-            </div>
-          </article>
+            <Panel title="no packet sent">
+              <Terminal lines={[
+                '$ kubectl f explain --from pod demo/client \\',
+                '    --to svc demo/web:80/tcp',
+                'DROPPED by NetworkPolicy demo/web-from-frontend',
+                '  (ingress of demo/web): ...',
+              ]} />
+            </Panel>
+            <More to="/docs/explain/">Explain</More>
+          </div>
         </div>
-      </div>
-    </section>
-  );
-}
-
-function Why(): React.ReactElement {
-  return (
-    <section className="e-section">
-      <div className="e-wrap e-split">
-        <div>
-          <Label index="04">Explain</Label>
-          <h2 className="e-h2">
-            Ask which policy drops a packet, before it is sent.
-          </h2>
-          <p className="e-lead">
-            <code>kubectl f explain</code> and <code>kubectl f
-            simulate</code> say what would happen to a packet and which
-            policy decides, including with policies you have not applied
-            yet.
-          </p>
-          <More to="/docs/explain/">Explain</More>
-        </div>
-        <Panel title="no packet sent">
-          <Terminal lines={[
-            '$ kubectl f explain --from pod demo/client \\',
-            '    --to svc demo/web:80/tcp',
-            'DROPPED by NetworkPolicy demo/web-from-frontend '
-              + '(ingress of demo/web): ...',
-          ]} />
-        </Panel>
       </div>
     </section>
   );
@@ -237,9 +163,9 @@ function Measured(): React.ReactElement {
   return (
     <section className="e-section">
       <div className="e-wrap">
-        <Label index="05">Measured</Label>
+        <Label index="03">Measured</Label>
         <h2 className="e-h2">Numbers with their method attached.</h2>
-        <p className="e-lead">
+        <p className="e-lead" style={{marginBottom: '3rem'}}>
           Every number on this site comes from a run written up with its
           method and its caveats, and the write-ups say where f loses,
           too.
@@ -299,7 +225,7 @@ function Install(): React.ReactElement {
     <section className="e-section">
       <div className="e-wrap e-split">
         <div>
-          <Label index="06">Install</Label>
+          <Label index="04">Install</Label>
           <h2 className="e-h2">One line for each.</h2>
           <p className="e-lead">
             The latest release is {release}. The install page has every
@@ -325,7 +251,7 @@ function Blog(): React.ReactElement | null {
   return (
     <section className="e-section">
       <div className="e-wrap">
-        <Label index="07">From the blog</Label>
+        <Label index="05">From the blog</Label>
         <Link to={post.permalink} className="e-post">
           <time dateTime={post.date}>{post.date}</time>
           <h3>{post.title}</h3>
@@ -342,14 +268,18 @@ function Closing(): React.ReactElement {
     <section className="e-cta">
       <div className="e-wrap e-cta__inner">
         <div>
-          <h2>Try it on kind in five minutes.</h2>
+          <h2>Five minutes on kind, ten on a server.</h2>
           <p>
-            A two-node cluster whose only network is f, then a
-            NetworkPolicy, egress to a DNS name, and a ban written in FWL.
+            A two-node cluster whose only network is f, or a Debian server
+            filtering its own ports with a policy you wrote.
           </p>
           <div className="e-actions">
-            <Button to="/docs/quickstart-kind/">Start the quickstart</Button>
-            <Button to="/install/" kind="secondary">Install</Button>
+            <Button to="/docs/quickstart-kind/">
+              Kubernetes quickstart
+            </Button>
+            <Button to="/docs/host-firewall/" kind="secondary">
+              Firewall quickstart
+            </Button>
           </div>
         </div>
         <PacketField shape="layers" className="e-cta__field"
@@ -363,17 +293,15 @@ function Closing(): React.ReactElement {
 export default function Home(): React.ReactElement {
   return (
     <Layout
-      title="Firewall rules you can read"
-      description={'einheit f is an open-source firewall for Linux '
-        + 'servers and routers, and a CNI for Kubernetes. Its rules are '
-        + 'written in FWL, a small language, and tested before they run. '
-        + 'MIT licensed.'}>
+      title="A firewall you program, not configure"
+      description={'einheit f is an open-source eBPF firewall for Linux '
+        + 'servers and routers, and a Kubernetes CNI with the same '
+        + 'firewall built in. Its policy is a short program you can read '
+        + 'and test. MIT licensed.'}>
       <main className="e-page">
         <Hero />
         <HowItReads />
-        <Products />
-        <Tested />
-        <Why />
+        <BeforeItRuns />
         <Measured />
         <Install />
         <Blog />

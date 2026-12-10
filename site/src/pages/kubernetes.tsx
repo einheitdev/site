@@ -1,6 +1,7 @@
 import React from 'react';
 import Layout from '@theme/Layout';
 import Link from '@docusaurus/Link';
+import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import ReleaseCode, {useRelease} from '@site/src/components/ReleaseCode';
 import {kubectlF, helm} from '@site/src/components/snippets';
 import {
@@ -140,26 +141,28 @@ function Cells({cells, two}: {
 
 export default function Kubernetes(): React.ReactElement {
   const release = useRelease();
+  const {siteConfig} = useDocusaurusContext();
+  const policy = siteConfig.customFields?.heroPolicy as string;
   return (
     <Layout
       title="Kubernetes CNI"
       description={'einheit f as your cluster\'s CNI: pod networking, '
         + 'NetworkPolicy and Services in place of the CNI and '
-        + 'kube-proxy, bans and egress to DNS names, and an answer to '
-        + 'which policy drops a packet.'}>
+        + 'kube-proxy, with a firewall you program for what '
+        + 'NetworkPolicy cannot say.'}>
       <main className="e-page">
         <header className="e-hero">
           <div className="e-wrap e-hero__grid">
             <div>
               <Label>Kubernetes CNI</Label>
               <h1 className="e-hero__title e-hero__title--product">
-                Your cluster's network, in one piece.
+                Your cluster's network, with a firewall you program.
               </h1>
               <p className="e-hero__lead">
-                f replaces the CNI and kube-proxy: pod networking,
-                NetworkPolicy and Services of every type. It adds bans,
-                rate limits and egress to DNS names, and tells you which
-                policy drops a packet. On bare metal it gives{' '}
+                einheit f replaces the CNI and kube-proxy: pod
+                networking, NetworkPolicy and Services of every type. Where
+                NetworkPolicy stops, a FirewallPolicy bans and rate-limits
+                a source for what it does. On bare metal f gives{' '}
                 <Link to="/docs/loadbalancer/">LoadBalancer Services</Link>
                 {' '}their addresses and runs under your{' '}
                 <Link to="/docs/ingress/">ingress controller</Link>.
@@ -233,7 +236,38 @@ export default function Kubernetes(): React.ReactElement {
         <section className="e-section">
           <div className="e-wrap e-split">
             <div>
-              <Label index="05">From outside the cluster</Label>
+              <Label index="05">A FirewallPolicy</Label>
+              <h2 className="e-h2">
+                A ban NetworkPolicy cannot write, with its tests.
+              </h2>
+              <p className="e-lead">
+                From the{' '}
+                <Link to="/docs/quickstart-kind/">quickstart</Link>: a ban,
+                for a minute, on any source that opens more than four
+                connections a second to the web pods. The tests ship with
+                the policy, every node runs them before it enforces it,
+                and a version that fails never reaches a packet.
+              </p>
+              <More to={`${K8S}#firewallpolicy-policy-written-in-fwl`}>
+                FirewallPolicy
+              </More>
+            </div>
+            <Panel title="web-guard.yaml" tag="FirewallPolicy · FWL"
+                   className="e-policy">
+              <PolicyCode source={policy} />
+              <Terminal lines={[
+                '$ kubectl f policy test web-guard.yaml',
+                'PASS  FirewallPolicy web-guard',
+                '  pass  four connections in a second ban the source',
+              ]} />
+            </Panel>
+          </div>
+        </section>
+
+        <section className="e-section">
+          <div className="e-wrap e-split">
+            <div>
+              <Label index="06">From outside the cluster</Label>
               <h2 className="e-h2">
                 An address for the Service, and a firewall before the proxy.
               </h2>
@@ -255,7 +289,7 @@ export default function Kubernetes(): React.ReactElement {
         <section className="e-section">
           <div className="e-wrap e-split">
             <div>
-              <Label index="06">Conformance</Label>
+              <Label index="07">Conformance</Label>
               <h2 className="e-h2">The upstream suites, passed and failed.</h2>
               <p className="e-lead">
                 The Kubernetes sig-network e2e suites. On kind f is the only
@@ -296,7 +330,7 @@ export default function Kubernetes(): React.ReactElement {
 
         <section className="e-section">
           <div className="e-wrap">
-            <Label index="07">Against upstream Cilium</Label>
+            <Label index="08">Against upstream Cilium</Label>
             <h2 className="e-h2">
               f 0.15.0 and Cilium 1.20.5 on GKE, with where f loses.
             </h2>
@@ -351,7 +385,7 @@ export default function Kubernetes(): React.ReactElement {
         <section className="e-section">
           <div className="e-wrap e-split">
             <div>
-              <Label index="08">Not done yet</Label>
+              <Label index="09">Not done yet</Label>
               <h2 className="e-h2">What it does not do that Cilium does.</h2>
               <p className="e-lead">
                 L7 (HTTP-aware) policy, serving Gateway API or Ingress
@@ -363,7 +397,7 @@ export default function Kubernetes(): React.ReactElement {
               <More to={`${K8S}#not-done-yet`}>What is not done yet</More>
             </div>
             <div>
-              <Label index="09">Install</Label>
+              <Label index="10">Install</Label>
               <h2 className="e-h2">Release {release}.</h2>
               <ReleaseCode>{kubectlF}</ReleaseCode>
               <ReleaseCode>{helm}</ReleaseCode>

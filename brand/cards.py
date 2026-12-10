@@ -45,7 +45,7 @@ THEMES = {
              "red": "#ff5a4e"},
 }
 
-TAGLINE = "Network policy you can test before it runs"
+TAGLINE = "A firewall you program, not configure"
 
 # The density ramp, lightest to densest, as glyph.ts has it.
 RAMP = "·:+×*#"

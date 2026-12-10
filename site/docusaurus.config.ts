@@ -74,7 +74,8 @@ function plain(text: string): string {
 }
 
 // The newest post the production build publishes, or null: its title,
-// URL, date (from the directory, YYYY-MM-DD-slug) and first paragraph.
+// URL, date (from the directory, YYYY-MM-DD-slug) and its description,
+// or its first paragraph when it has none.
 function latestPost(): Post | null {
   const blog = path.join(__dirname, 'blog');
   const posts = fs.readdirSync(blog, {recursive: true, encoding: 'utf8'})
@@ -106,7 +107,7 @@ function latestPost(): Post | null {
       title: field('title'),
       permalink: `/blog/${slug}/`,
       date: `${dated[1]}-${dated[2]}-${dated[3]}`,
-      excerpt: plain(body),
+      excerpt: field('description') || plain(body),
     };
   }
   return null;
@@ -116,7 +117,7 @@ const GITHUB = 'https://github.com/einheitdev/f';
 
 const config: Config = {
   title: 'einheit f',
-  tagline: 'Firewall rules you can read',
+  tagline: 'A firewall you program, not configure',
   favicon: 'img/favicon.ico',
 
   url: 'https://einheit.dev',

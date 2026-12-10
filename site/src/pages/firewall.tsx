@@ -72,22 +72,22 @@ export default function Firewall(): React.ReactElement {
   return (
     <Layout
       title="Firewall"
-      description={'einheit f on a Linux server or router: a firewall '
-        + 'whose policy you write in FWL, a small language in which a '
-        + 'ban, a rate limit or a threat feed is a few lines.'}>
+      description={'einheit f on a Linux server or router: the whole '
+        + 'firewall is one short program in FWL. Filtering, NAT, rate '
+        + 'limits and learned bans, a few lines each.'}>
       <main className="e-page">
         <header className="e-hero">
           <div className="e-wrap e-hero__grid">
             <div>
               <Label>Firewall</Label>
               <h1 className="e-hero__title e-hero__title--product">
-                A firewall you program, not configure.
+                The whole firewall is one short program.
               </h1>
               <p className="e-hero__lead">
                 For a Debian server, or a small board that routes for a
-                whole network. You write what should happen to traffic in
-                FWL, where a ban, a rate limit, NAT or a threat feed is a
-                few lines each.
+                network. Filtering, NAT, rate limits and bans are a few
+                lines of FWL each, in one file you can read, version and
+                test.
               </p>
               <div className="e-actions">
                 <Button to="/docs/host-firewall/">
