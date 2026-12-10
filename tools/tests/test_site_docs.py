@@ -167,6 +167,47 @@ def test_generate(tmp_path):
   assert json.loads((out / "static" / "version.json").read_text()) == {
     "f": TAG, "commit": "abc123"}
 
+def chart_tree(tmp_path):
+  """An f with one chart, light and dark, and a site that has drawn
+  both again for TAG, with a chart f does not have and a directory for
+  another release."""
+  root = tmp_path / "f"
+  (root / "docs" / "img").mkdir(parents=True)
+  (root / "docs" / "performance.md").write_text("# P\n![c](img/c.png)\n")
+  (root / "docs" / "img" / "c.png").write_bytes(b"old")
+  (root / "docs" / "img" / "c-dark.png").write_bytes(b"old dark")
+  site = tmp_path / "site"
+  for tag in (TAG, "v0.1.0"):
+    (site / "charts" / tag).mkdir(parents=True)
+    (site / "charts" / tag / "c.png").write_bytes(tag.encode())
+    (site / "charts" / tag / "c-dark.png").write_bytes(tag.encode() + b"d")
+  (site / "charts" / TAG / "new.png").write_bytes(b"not f's")
+  return root, site
+
+def test_a_chart_drawn_again_for_the_release_stands_in(tmp_path):
+  """site/charts/<tag>/ replaces that release's charts wherever they are
+  served, both drawings, and adds none of its own."""
+  root, site = chart_tree(tmp_path)
+  out = tmp_path / "out"
+  site_docs.generate(root, out, site, TAG, "abc123")
+  for where in ("benchmarks/img", "docs/img", "static/img/f"):
+    assert (out / where / "c.png").read_bytes() == TAG.encode()
+    assert (out / where / "c-dark.png").read_bytes() == TAG.encode() + b"d"
+    assert not (out / where / "new.png").exists()
+
+def test_charts_drawn_for_another_release_are_not_used(tmp_path):
+  """A later release brings its own charts: the directory of an earlier
+  one is left alone, and named as done with."""
+  root, site = chart_tree(tmp_path)
+  out = tmp_path / "out"
+  site_docs.generate(root, out, site, "v0.99.0", "abc123")
+  assert (out / "benchmarks" / "img" / "c.png").read_bytes() == b"old"
+  assert (out / "docs" / "img" / "c-dark.png").read_bytes() == b"old dark"
+  assert [d.name for d in site_docs.unused_charts(site, "v0.99.0")] == [
+    "v0.1.0", TAG]
+  assert [d.name for d in site_docs.unused_charts(site, TAG)] == ["v0.1.0"]
+  assert site_docs.unused_charts(tmp_path / "nowhere", TAG) == []
+
 def test_a_chart_without_its_dark_drawing_has_the_light_one():
   """A release from before the dark drawings: the light chart stands in
   for its dark one; a dark one f has is kept, and nothing else is

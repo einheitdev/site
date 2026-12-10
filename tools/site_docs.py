@@ -23,7 +23,9 @@ to them), and the documents about working on f itself. See EXCLUDE.
 performance.md and conformance.md are published under /benchmarks/
 with the hand-written overview in site/benchmarks/; CHANGELOG.md as
 /docs/changelog/. docs/img's images are also served at /img/f/ (the
-blog's charts), and /version.json names the release built from.
+blog's charts), and /version.json names the release built from. A
+chart in site/charts/<tag>/ stands in for that release's chart of the
+same name: the same numbers, drawn again in f's current style.
 
   python3 tools/site_docs.py              # f's latest release, into .f/
   F_DIR=../f python3 tools/site_docs.py   # a local checkout of f
@@ -53,6 +55,10 @@ GITHUB = "https://github.com/einheitdev/f"
 EDIT_REF = "master"
 # The ref of a checkout of f that is at no release tag (a local one).
 UNRELEASED_REF = "master"
+
+# Under site/: charts drawn again for one release, in a directory named
+# by its tag. See redrawn().
+CHARTS = "charts"
 
 # Repository paths (fnmatch patterns) that stay off the site.
 EXCLUDE = (
@@ -255,6 +261,30 @@ def with_dark(images):
         out[dark] = path
   return out
 
+def redrawn(images, site, ref):
+  """{name: file} of the charts in site/charts/<ref>/ that stand in for
+  the release's own, of `images` ({name: file}, docs/img's).
+
+  f draws its charts with its numbers, so a release's charts are that
+  release's. When f changes only how they are drawn (the house style
+  for plots, after 0.16.0), site/charts/<tag>/ holds the same charts
+  drawn again from the same numbers, and the site shows those for that
+  release and no other: a later release brings its own. A file there
+  that the release has no chart for is not added.
+  """
+  src = site / CHARTS / ref
+  if not src.is_dir():
+    return {}
+  return {name: src / name for name in images if (src / name).is_file()}
+
+def unused_charts(site, ref):
+  """The directories of site/charts/ that are for another release than
+  `ref`: done with, to be deleted."""
+  src = site / CHARTS
+  if not src.is_dir():
+    return []
+  return sorted(d for d in src.iterdir() if d.is_dir() and d.name != ref)
+
 def generate(root, out, site=SITE, ref=UNRELEASED_REF, commit=None):
   """Write the site's generated pages for f's tree at `root` into `out`,
   replacing what was there, with the overlays from `site`. `ref` is the
@@ -275,6 +305,7 @@ def generate(root, out, site=SITE, ref=UNRELEASED_REF, commit=None):
     dest.write_text(linker.page(text, repo_path), encoding="utf-8")
   images = with_dark(p for p in sorted((root / "docs" / "img").glob("*"))
                      if p.suffix in IMAGES)
+  images.update(redrawn(images, site, ref))
   for directory in [*(out / i / "img" for i in ROUTES),
                     out / "static" / STATIC_IMG]:
     directory.mkdir(parents=True, exist_ok=True)
@@ -341,6 +372,9 @@ def main(argv=None):
   placed = generate(root, args.out, SITE, ref, head_commit(root))
   print(f"site_docs: {len(placed)} pages from f {ref} ({root}) into "
         f"{args.out}")
+  for d in unused_charts(SITE, ref):
+    print(f"site_docs: {d} is for another release than {ref} and is not "
+          "used: delete it", file=sys.stderr)
   return 0
 
 if __name__ == "__main__":
