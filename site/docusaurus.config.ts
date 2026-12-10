@@ -224,9 +224,9 @@ const config: Config = {
           path: 'blog',
           routeBasePath: 'blog',
           blogTitle: 'Blog',
-          blogDescription: 'Notes on einheit f, the eBPF firewall and '
-            + 'Kubernetes CNI: what it measures, how it works, what it '
-            + 'does not do.',
+          // The page's meta description; the list does not show it.
+          blogDescription: 'Posts about einheit f, a firewall you program '
+            + 'and the Kubernetes CNI built on it.',
           blogSidebarCount: 0,
           showReadingTime: false,
           onUntruncatedBlogPosts: 'ignore',
