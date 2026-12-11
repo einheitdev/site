@@ -29,13 +29,13 @@ interface Example {
 }
 
 const EXAMPLES: Example[] = [
+  {title: 'A threat feed is one lookup, however long.',
+   text: '50,000 prefixes cost the same as 1,000.',
+   file: 'blocklist_table.fw'},
   {title: 'Ban a SYN flood\'s sources, not just its packets.',
    text: 'More than 50 new connections a second, or one touch of a trap '
      + 'port, and a source is out for an hour.',
    file: 'trap_ban.fw'},
-  {title: 'A threat feed is one lookup, however long.',
-   text: '50,000 prefixes cost the same as 1,000.',
-   file: 'blocklist_table.fw'},
 ];
 
 export default function Firewall(): React.ReactElement {
@@ -235,8 +235,8 @@ export default function Firewall(): React.ReactElement {
             <Label index="06">How it reads</Label>
             <h2 className="e-h2">A few lines of FWL, acted out.</h2>
             <SceneTabs
-              scenes={[SCENES.blocklist, SCENES.ban, SCENES.gateway,
-                       SCENES.tested]}
+              scenes={[SCENES.tested, SCENES.blocklist, SCENES.gateway,
+                       SCENES.ban]}
               label="FWL examples" />
           </div>
         </section>
@@ -245,7 +245,7 @@ export default function Firewall(): React.ReactElement {
           <div className="e-wrap">
             <Label index="07">FWL</Label>
             <h2 className="e-h2">
-              A flood and a threat feed, in a few lines each.
+              A threat feed and a flood, in a few lines each.
             </h2>
             <div className="e-grid e-grid--2">
               {EXAMPLES.map((e) => (
