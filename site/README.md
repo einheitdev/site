@@ -77,7 +77,7 @@ A post with `draft: true` in its front matter shows under `npm start` and is lef
 
 1. `tools/f_release.py latest` names f's latest release; f is checked out at that tag into `.f/`.
 2. `npm ci` and `npm run build` in `site/`, with `F_DIR` and `F_REF` set to that checkout and tag.
-3. [tools/apt_repo.py](../tools/apt_repo.py) downloads every f release's `.deb` (`gh release download --repo einheitdev/f`) into `site/build/repo/pool/main`, writes a Packages index per architecture (amd64 today), and a Release file (Origin `einheit`, Label `f`, suite `stable`, component `main`) signed as `Release.gpg` and `InRelease` with this repository's `APT_GPG_KEY` secret as `ci@einheit.dev`. Until the secret and `static/repo/key.gpg` both exist it leaves the repository out with a warning and the site still deploys. A public key that is not the secret's fails the deploy.
+3. [tools/apt_repo.py](../tools/apt_repo.py) downloads every f release's `.deb` (`gh release download --repo einheitdev/f`) into `site/build/repo/pool/main`, and writes two suites over it, `stable` (the releases) and `testing` (the releases and the pre-releases, a GitHub release marked as one): a Packages index per architecture (amd64 today), each package's record with a `Changes` field (its version's section of the CHANGELOG the package ships, which an appliance's `update check` shows), and a Release file (Origin `einheit`, Label `f`, component `main`) signed as `Release.gpg` and `InRelease` with this repository's `APT_GPG_KEY` secret as `ci@einheit.dev`. Until the secret and `static/repo/key.gpg` both exist it leaves the repository out with a warning and the site still deploys. A public key that is not the secret's fails the deploy.
 4. `site/build` is uploaded and deployed to Pages, with the custom domain `einheit.dev` (`static/CNAME`), behind Cloudflare.
 
 [.github/workflows/ci.yml](../.github/workflows/ci.yml) runs the tests, flake8, the typecheck and a full build on every push and pull request.
@@ -87,7 +87,7 @@ A post with `draft: true` in its front matter shows under `npm start` and is lef
 When wanted:
 
 1. Make a signing key for the repository alone, uid `ci@einheit.dev`, no passphrase (the workflow cannot type one), for example `gpg --batch --passphrase '' --quick-gen-key 'einheit f APT repository <ci@einheit.dev>' ed25519 sign 3y` with `GNUPGHOME` set to a new, empty directory.
-2. Commit its public half as `site/static/repo/key.gpg` (`gpg --armor --export ci@einheit.dev`); the site serves it at `https://einheit.dev/repo/key.gpg`.
+2. Commit its public half as `site/static/repo/key.gpg` (`gpg --armor --export ci@einheit.dev`); the site serves it at `https://einheit.dev/repo/key.gpg`. Commit the same file to f as `deploy/apt/einheit-archive-keyring.asc`: the package carries it, and an appliance's APT source is pinned to it (f's `docs/install.md` § Updating). It is armored: a box names it with `Signed-By:` under an `.asc` name.
 3. Add the secret half as this repository's secret `APT_GPG_KEY` (`gpg --armor --export-secret-keys ci@einheit.dev`), Settings → Secrets and variables → Actions. Keep a backup offline: losing it means every user re-imports a new key.
 4. Run the workflow and check `https://einheit.dev/repo/dists/stable/InRelease`, then the commands on `/install/` on a clean Debian 13.
 5. Remove the "Not live yet" note from [src/pages/install.mdx](src/pages/install.mdx).

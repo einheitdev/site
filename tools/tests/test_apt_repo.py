@@ -122,34 +122,63 @@ def test_a_real_repository_verifies(tmp_path):
   public = tmp_path / "key.gpg"
   public.write_bytes(gpg("--armor", "--export"))
 
-  pkg = tmp_path / "pkg"
-  (pkg / "DEBIAN").mkdir(parents=True)
-  (pkg / "DEBIAN" / "control").write_text(
-    "Package: f-firewall\nVersion: 0.15.0-1\nArchitecture: amd64\n"
-    "Maintainer: test <ci@einheit.dev>\nDescription: test\n")
-  deb = tmp_path / "f-firewall_0.15.0-1_amd64.deb"
-  subprocess.run(["dpkg-deb", "--root-owner-group", "--build", str(pkg),
-                  str(deb)], check=True, capture_output=True)
+  changelog = ("# Changelog\n\n## [0.16.0] - 2026-12-10\n\n- newer\n\n"
+               "## [0.15.0] - 2026-12-05\n\n### Fixed\n\n- a fix\n")
+  debs_built = []
+  for version in ("0.15.0-1", "0.16.0-1"):
+    pkg = tmp_path / f"pkg-{version}"
+    (pkg / "DEBIAN").mkdir(parents=True)
+    (pkg / "DEBIAN" / "control").write_text(
+      f"Package: f-firewall\nVersion: {version}\nArchitecture: amd64\n"
+      "Maintainer: test <ci@einheit.dev>\nDescription: test\n")
+    doc = pkg / "usr" / "share" / "doc" / "f-firewall"
+    doc.mkdir(parents=True)
+    (doc / "changelog").write_text(changelog)
+    deb = tmp_path / f"f-firewall_{version}_amd64.deb"
+    subprocess.run(["dpkg-deb", "--root-owner-group", "--build", str(pkg),
+                    str(deb)], check=True, capture_output=True)
+    debs_built.append(deb)
 
   def download(pool, run):
-    shutil.copy(deb, pool)
-    return [deb.name]
+    for deb in debs_built:
+      shutil.copy(deb, pool)
+    # The second is a pre-release: testing has it, stable does not.
+    return [(debs_built[0].name, False), (debs_built[1].name, True)]
   out = tmp_path / "repo"
   debs, archs = apt_repo.build(out, secret, public, download=download)
-  assert (debs, archs) == ([deb.name], ["amd64"])
-  dist = out / "dists" / "stable"
-  packages = (dist / "main" / "binary-amd64" / "Packages").read_text()
-  assert "Package: f-firewall\nVersion: 0.15.0-1\n" in packages
-  assert "Filename: pool/main/f-firewall_0.15.0-1_amd64.deb" in packages
-  release = (dist / "Release").read_text()
-  assert "\nOrigin: einheit\n" in release
-  assert "\nLabel: f\n" in release
+  assert (debs, archs) == ([d.name for d in debs_built], ["amd64"])
   keyring = tmp_path / "keyring.gpg"
   subprocess.run(["gpg", "--batch", "--dearmor", "-o", str(keyring),
                   str(public)], check=True, env=env)
-  for args in (["Release.gpg", "Release"], ["InRelease"]):
-    subprocess.run(["gpgv", "--keyring", str(keyring), *args],
-                   cwd=dist, check=True, capture_output=True)
+  for suite, versions in (("stable", ["0.15.0-1"]),
+                          ("testing", ["0.15.0-1", "0.16.0-1"])):
+    dist = out / "dists" / suite
+    packages = (dist / "main" / "binary-amd64" / "Packages").read_text()
+    assert [s for s in versions] == [
+      line.split(": ")[1] for line in packages.splitlines()
+      if line.startswith("Version: ")], suite
+    assert "Filename: pool/main/f-firewall_0.15.0-1_amd64.deb" in packages
+    # Each record says what its version changes, as apt reads a
+    # multi-line field.
+    assert "Changes:\n ### Fixed\n .\n - a fix\n" in packages
+    release = (dist / "Release").read_text()
+    assert f"\nSuite: {suite}\n" in release
+    assert "\nOrigin: einheit\n" in release
+    assert "\nLabel: f\n" in release
+    for args in (["Release.gpg", "Release"], ["InRelease"]):
+      subprocess.run(["gpgv", "--keyring", str(keyring), *args],
+                     cwd=dist, check=True, capture_output=True)
+  testing = (out / "dists" / "testing" / "main" / "binary-amd64" /
+             "Packages").read_text()
+  assert "Changes:\n - newer\n" in testing
+
+def test_changelog_section():
+  """A version's section, Unreleased for a development build."""
+  text = "## [Unreleased]\n\n- next\n\n## [1.0.0] - x\n\n- one\n\n" \
+         "[1.0.0]: https://example\n"
+  assert apt_repo.changelog_section(text, "1.0.0-1") == "- one"
+  assert apt_repo.changelog_section(text, "1.1.0~dev-1") == "- next"
+  assert apt_repo.changelog_section(text, "2.0.0-1") == ""
 
 def test_downloads_are_fs_releases(tmp_path, capsys):
   """Every release of einheitdev/f is asked for its .deb, not this
@@ -158,16 +187,17 @@ def test_downloads_are_fs_releases(tmp_path, capsys):
 
   def run(cmd, **kwargs):
     calls.append(cmd)
-    return subprocess.CompletedProcess(cmd, 0, "v0.15.1\nv0.1.0\n")
+    return subprocess.CompletedProcess(
+      cmd, 0, "v0.15.1 false\nv0.1.0 false\nv0.16.0-rc1 true\n")
 
   def download(cmd, **kwargs):
     calls.append(cmd)
     tag = cmd[3]
-    if tag == "v0.15.1":
-      (tmp_path / "f_0.15.1_amd64.deb").write_bytes(b"")
+    if tag in ("v0.15.1", "v0.16.0-rc1"):
+      (tmp_path / f"f_{tag[1:]}_amd64.deb").write_bytes(b"")
       return subprocess.CompletedProcess(cmd, 0, "", "")
     return subprocess.CompletedProcess(cmd, 1, "", "no assets match")
   assert apt_repo.download_debs(tmp_path, run, download) == [
-    "f_0.15.1_amd64.deb"]
+    ("f_0.15.1_amd64.deb", False), ("f_0.16.0-rc1_amd64.deb", True)]
   assert all(c[c.index("--repo") + 1] == "einheitdev/f" for c in calls)
   assert "v0.1.0: no .deb downloaded" in capsys.readouterr().out
