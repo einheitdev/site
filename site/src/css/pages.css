@@ -222,6 +222,50 @@ pre.e-panel__body {
   max-height: 34rem;
 }
 
+/*
+ * A long line of FWL (the examples in f's fwl/examples are not
+ * wrapped) wraps with a hanging indent instead of scrolling the panel.
+ */
+.e-code--wrap > div {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding-left: 4ch;
+  text-indent: -4ch;
+}
+
+/* Screenshots of the console: a light and a dark one, as the charts */
+.e-shot {
+  margin: 0;
+}
+
+.e-shot .plot-link {
+  margin: 0;
+}
+
+.e-shot--wide {
+  margin-top: 2.5rem;
+}
+
+.e-shots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3rem 4rem;
+  margin-top: 3rem;
+}
+
+@media (max-width: 996px) {
+  .e-shots {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Several "more" links side by side */
+.e-mores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
+}
+
 .e-code + .e-term {
   border-top: 1px solid var(--e-panel-rule);
 }

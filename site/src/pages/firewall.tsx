@@ -1,99 +1,78 @@
 import React from 'react';
 import Layout from '@theme/Layout';
 import Link from '@docusaurus/Link';
+import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import ReleaseCode, {useRelease} from '@site/src/components/ReleaseCode';
-import {deb} from '@site/src/components/snippets';
+import {apt} from '@site/src/components/snippets';
 import Bars from '@site/src/components/Bars';
 import {
   Button, Figure, FwlCode, Label, More, Panel, Terminal,
 } from '@site/src/components/Brand';
 import PacketField from '@site/src/components/PacketField';
+import Screenshot from '@site/src/components/Screenshot';
 import {SceneTabs} from '@site/src/components/PacketScene';
 import {SCENES} from '@site/src/components/packets/scenes';
 
-// /firewall/: f on a Linux box. The examples are the README's; the
-// numbers are docs/performance.md's.
+// /firewall/: f on a Linux box. The FWL examples are f's
+// fwl/examples, read at build time (fwlExamples() in
+// docusaurus.config.ts); the numbers are docs/performance.md's; the
+// console's screenshots are f's docs/img/console, copied into
+// static/img/console/.
 
 const PERF = '/benchmarks/performance/';
 const BLOCKLIST = `${PERF}#through-a-10000-entry-blocklist`;
-
-const TELNET = `table intruders {
-  kind = ipv4
-  max = 1000000
-  ttl = 3600
-}
-
-@xdp(eth0)
-remember pkt.src_ip in intruders if pkt.proto == tcp and pkt.dst_port == 23
-drop if pkt.src_ip in intruders
-default allow`;
-
-const SYN_FLOOD = `table banned {
-  kind = ipv4
-  max = 1000000
-  ttl = 3600
-}
-
-@xdp(eth0)
-remember pkt.src_ip in banned if pkt.proto == tcp and pkt.tcp.syn
-    and not pkt.tcp.ack limited by rate_limit(100, per=src_ip)
-drop if pkt.src_ip in banned
-default allow`;
-
-const FEED = `table blocklist {
-  kind = cidr4
-  max = 1000000
-  source = "/var/lib/f/feeds/blocklist.txt"
-}
-
-@xdp(eth0)
-drop if pkt.src_ip in blocklist
-default allow`;
 
 interface Example {
   title: string;
   text: string;
   file: string;
-  source: string;
 }
 
 const EXAMPLES: Example[] = [
   {title: 'Ban a SYN flood\'s sources, not just its packets.',
-   text: 'More than 100 new connections a second and a source is out for '
-     + 'an hour.',
-   file: 'syn-flood.fw', source: SYN_FLOOD},
+   text: 'More than 50 new connections a second, or one touch of a trap '
+     + 'port, and a source is out for an hour.',
+   file: 'trap_ban.fw'},
   {title: 'A threat feed is one lookup, however long.',
    text: '50,000 prefixes cost the same as 1,000.',
-   file: 'blocklist.fw', source: FEED},
+   file: 'blocklist_table.fw'},
 ];
 
 export default function Firewall(): React.ReactElement {
   const release = useRelease();
+  const {siteConfig} = useDocusaurusContext();
+  const fwl = siteConfig.customFields?.fwlExamples as Record<string, string>;
+  const examples =
+    `https://github.com/einheitdev/f/tree/v${release}/fwl/examples`;
   return (
     <Layout
-      title="eBPF firewall for Linux servers and routers"
-      description={'einheit f on a Linux server or router: the whole '
-        + 'firewall is one short program in FWL. Filtering, NAT, rate '
-        + 'limits and learned bans, a few lines each.'}>
+      title="eBPF firewall and router for Linux, run from a browser"
+      description={'einheit f on a Linux server or router: a web console, '
+        + 'changes that are taken back unless confirmed, updates with the '
+        + 'way back, backups and history in git, and a policy written in '
+        + 'FWL.'}>
       <main className="e-page">
         <header className="e-hero">
           <div className="e-wrap e-hero__grid">
             <div>
-              <Label>Firewall</Label>
+              <Label>Firewall and router</Label>
               <h1 className="e-hero__title e-hero__title--product">
                 The whole firewall is one short program.
               </h1>
               <p className="e-hero__lead">
-                For a Debian server, or a small board that routes for a
-                network. Filtering, NAT, rate limits and bans are a few
-                lines of FWL each, in one file you can read, version and
-                test.
+                A gateway for an office or a home lab, on a small board or
+                a Debian server, run from a browser: zones, NAT, port
+                forwards, DHCP and DNS. The policy is built in the
+                console&apos;s forms or written in FWL, in one file you can
+                read, version and test.
               </p>
               <div className="e-actions">
                 <Button to="/docs/host-firewall/">
                   Host firewall in ten minutes
                 </Button>
-                <Button to="/docs/fwl/" kind="secondary">FWL guide</Button>
+                <Button to="/docs/first-hour/" kind="secondary">
+                  First hour (appliance)
+                </Button>
               </div>
             </div>
             <PacketField shape="wall" className="e-hero__field" />
@@ -101,9 +80,143 @@ export default function Firewall(): React.ReactElement {
         </header>
 
         <section className="e-section">
+          <div className="e-wrap">
+            <Label index="01">The console</Label>
+            <h2 className="e-h2">Run it from a browser.</h2>
+            <p className="e-prose">
+              The console is on the box&apos;s LAN address over HTTPS, with
+              a certificate the box makes. It has no default account: the
+              first one is made with a one-time code the box shows on its
+              own screen. Every page shows what the datapath is doing, a
+              year of history is kept on disk, and an operator can change
+              everything the console shows.
+            </p>
+            <Screenshot name="overview" wide
+                        alt={'The einheit f console on an office gateway: '
+                          + 'the datapath, the policy, traffic and drops '
+                          + 'by rule'}>
+              The overview of an office gateway: the datapath armed on every
+              port, the policy in sync, traffic, and drops by rule.
+            </Screenshot>
+            <div className="e-shots">
+              <Screenshot name="rule-builder"
+                          alt={'Adding a rule to a zone in the console\'s '
+                            + 'form, with the FWL it writes beside it'}>
+                A rule built in a form, with the FWL it writes shown as you
+                type. The editor beside it is FWL itself.
+              </Screenshot>
+              <Screenshot name="terminal-drawer"
+                          alt={'The console\'s terminal drawer, running '
+                            + 'einheit-f under the Zones page'}>
+                The CLI, <code>einheit-f</code>, in a drawer on every page,
+                as you and with your role.
+              </Screenshot>
+            </div>
+            <div style={{marginTop: '2.5rem'}}>
+              <More to="/docs/dashboard/">The console</More>
+            </div>
+          </div>
+        </section>
+
+        <section className="e-section">
           <div className="e-wrap e-split">
             <div>
-              <Label index="01">Learned in the kernel</Label>
+              <Label index="02">Changed safely</Label>
+              <h2 className="e-h2">Every change can be taken back.</h2>
+              <p className="e-lead">
+                In the console or the CLI, a change is checked and its
+                packet tests are run before it is applied. Then it waits to
+                be confirmed: if nobody does in time, the box puts the old
+                configuration back by itself.
+              </p>
+              <More to="/docs/howto/change-something-safely/">
+                Changing something safely
+              </More>
+            </div>
+            <Screenshot name="change-confirm-window"
+                        alt={'A live policy change in the console, with '
+                          + 'its countdown, Confirm, Revert now and Extend'}>
+              A change is live with a countdown: confirm it, revert it now,
+              or let the window run out.
+            </Screenshot>
+          </div>
+        </section>
+
+        <section className="e-section">
+          <div className="e-wrap e-split">
+            <div>
+              <Label index="03">Updates</Label>
+              <h2 className="e-h2">It updates itself, with the way back.</h2>
+              <p className="e-lead">
+                From einheit&apos;s signed APT repository at{' '}
+                <code>https://einheit.dev/repo</code>, on the stable or the
+                testing channel. An update backs the box up, installs,
+                checks the box and waits to be confirmed. A failed check or
+                an expired window brings back the old version and its
+                configuration.
+              </p>
+              <p className="e-prose">
+                From the console it is Settings, Updates. f&apos;s packages
+                are held, so <code>apt upgrade</code> leaves them alone.
+                A host firewall or a Kubernetes node is upgraded by apt
+                from the same repository.
+              </p>
+              <More to="/docs/install/#updating">Updating</More>
+            </div>
+            <Panel title="the box" tag="einheit-f">
+              <Terminal lines={[
+                '$ sudo einheit-f update check',
+                '$ sudo einheit-f update apply',
+                '$ sudo einheit-f update confirm      # keep it',
+                '$ sudo einheit-f update rollback     # or go back now',
+              ]} />
+            </Panel>
+          </div>
+        </section>
+
+        <section className="e-section">
+          <div className="e-wrap e-split">
+            <div>
+              <Label index="04">Backups and history</Label>
+              <h2 className="e-h2">
+                Backups, and the configuration&apos;s history in git.
+              </h2>
+              <p className="e-lead">
+                The box backs itself up daily, weekly or after every
+                confirmed change, and keeps the last N or the last N days.
+                Its history is a git repository: one commit per confirmed
+                change, with its author, pushed to your git server over
+                SSH if you like.
+              </p>
+              <p className="e-prose">
+                A backup or a commit goes back into the candidate, and is
+                applied like any change, with its window. The console
+                downloads a backup and puts one back.
+              </p>
+              <div className="e-mores">
+                <More to="/docs/install/#backups">Backups</More>
+                <More to="/docs/howto/keep-the-configuration-in-git/">
+                  History in git
+                </More>
+              </div>
+            </div>
+            <Panel title="the box" tag="einheit-f">
+              <Terminal lines={[
+                '$ sudo einheit-f set backup schedule change',
+                '$ sudo einheit-f set backup keep last 14 days 90',
+                '$ sudo einheit-f show backups',
+                '$ sudo einheit-f set history remote '
+                  + 'git@git.example.lan:ops/fw.git',
+                '$ sudo einheit-f show history',
+              ]} />
+            </Panel>
+          </div>
+        </section>
+
+        <section className="e-section">
+          <div className="e-wrap e-split">
+            <div>
+              <Label index="05">Learned in the kernel</Label>
               <h2 className="e-h2">Ban anyone who knocks on telnet.</h2>
               <p className="e-lead">
                 Everywhere, for an hour. Learned in the kernel at line rate:
@@ -111,15 +224,15 @@ export default function Firewall(): React.ReactElement {
               </p>
               <More to="/docs/fwl/">The FWL guide</More>
             </div>
-            <Panel title="intruders.fw" tag="FWL">
-              <FwlCode source={TELNET} />
+            <Panel title="tripwire.fw" tag="FWL">
+              <FwlCode source={fwl['tripwire.fw']} wrap />
             </Panel>
           </div>
         </section>
 
         <section className="e-section">
           <div className="e-wrap">
-            <Label index="02">How it reads</Label>
+            <Label index="06">How it reads</Label>
             <h2 className="e-h2">A few lines of FWL, acted out.</h2>
             <SceneTabs
               scenes={[SCENES.blocklist, SCENES.ban, SCENES.gateway,
@@ -130,7 +243,7 @@ export default function Firewall(): React.ReactElement {
 
         <section className="e-section">
           <div className="e-wrap">
-            <Label index="03">FWL</Label>
+            <Label index="07">FWL</Label>
             <h2 className="e-h2">
               A flood and a threat feed, in a few lines each.
             </h2>
@@ -140,27 +253,36 @@ export default function Firewall(): React.ReactElement {
                   <h3>{e.title}</h3>
                   <p>{e.text}</p>
                   <Panel title={e.file} tag="FWL">
-                    <FwlCode source={e.source} />
+                    <FwlCode source={fwl[e.file]} wrap />
                   </Panel>
                 </div>
               ))}
             </div>
             <p className="e-prose" style={{marginTop: '2rem'}}>
-              The <Link to="/docs/fwl/">FWL guide</Link> is ten steps from{' '}
-              <code>allow</code> and <code>drop</code> to zones, NAT, rate
-              limits and testing a policy before the box runs it. The same
-              language runs in a{' '}
+              These are f&apos;s own{' '}
+              <Link to={examples}>examples</Link>, as the release ships
+              them. The <Link to="/docs/fwl/">FWL guide</Link> is ten steps
+              from <code>allow</code> and <code>drop</code> to zones, NAT,
+              rate limits and testing a policy before the box runs it. The
+              same language runs in a{' '}
               <Link to="/kubernetes/">FirewallPolicy on Kubernetes</Link>.
               A changed policy is swapped in without dropping a packet or
               a connection.
             </p>
+            <Screenshot name="drops-live" wide
+                        alt={'The console\'s Drops page: drop events live, '
+                          + 'each with the rule that decided it'}>
+              Every drop, live, with the line of the policy that decided
+              it, most of them here from sources a learned ban put in{' '}
+              <code>banned</code>.
+            </Screenshot>
           </div>
         </section>
 
         <section className="e-section">
           <div className="e-wrap e-split">
             <div>
-              <Label index="04">Tested before it runs</Label>
+              <Label index="08">Tested before it runs</Label>
               <h2 className="e-h2">
                 Test a policy on a laptop, before the box loads it.
               </h2>
@@ -183,7 +305,7 @@ export default function Firewall(): React.ReactElement {
 
         <section className="e-section">
           <div className="e-wrap">
-            <Label index="05">Measured</Label>
+            <Label index="09">Measured</Label>
             <h2 className="e-h2">10 GbE on a small ARM board.</h2>
             <p className="e-prose">
               An Orange Pi 5 Plus (RK3588) with a ConnectX 10 GbE card,
@@ -271,7 +393,7 @@ export default function Firewall(): React.ReactElement {
 
         <section className="e-section">
           <div className="e-wrap">
-            <Label index="06">Where it runs</Label>
+            <Label index="10">Where it runs</Label>
             <h2 className="e-h2">A server, a router, or a container.</h2>
             <div className="e-cells">
               <div className="e-cell">
@@ -314,19 +436,20 @@ export default function Firewall(): React.ReactElement {
         <section className="e-section">
           <div className="e-wrap e-split">
             <div>
-              <Label index="07">Install</Label>
+              <Label index="11">Install</Label>
               <h2 className="e-h2">Debian 13, release {release}.</h2>
               <p className="e-lead">
-                The release <code>.deb</code> for amd64. The install page
-                checks it against <code>SHA256SUMS</code>, and has the APT
-                repository and building from source.
+                From einheit&apos;s APT repository, for amd64. The install
+                page has the release&apos;s packages checked against{' '}
+                <code>SHA256SUMS</code>, the containers and building from
+                source.
               </p>
               <More to="/install/#debian-13-the-firewall">
                 Install the firewall
               </More>
             </div>
             <div className="e-install">
-              <ReleaseCode>{deb}</ReleaseCode>
+              <ReleaseCode>{apt}</ReleaseCode>
             </div>
           </div>
         </section>

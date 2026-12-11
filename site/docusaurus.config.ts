@@ -55,6 +55,30 @@ function heroPolicy(): string {
   return m[1];
 }
 
+// The policies of f's fwl/examples/ that /firewall/ shows, by file
+// name, each without the comment that heads the file: the page quotes
+// the examples as the release ships them.
+const FIREWALL_EXAMPLES = ['tripwire.fw', 'trap_ban.fw',
+                           'blocklist_table.fw'];
+
+function fwlExamples(): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const name of FIREWALL_EXAMPLES) {
+    const text = fs.readFileSync(
+      path.join(F_ROOT, 'fwl', 'examples', name), 'utf8');
+    const lines = text.split('\n');
+    let i = 0;
+    while (i < lines.length && /^(#.*)?$/.test(lines[i])) {
+      i += 1;
+    }
+    if (i === lines.length) {
+      throw new Error(`fwl/examples/${name} has no policy`);
+    }
+    out[name] = lines.slice(i).join('\n').trimEnd();
+  }
+  return out;
+}
+
 interface Post {
   title: string;
   permalink: string;
@@ -177,6 +201,7 @@ const config: Config = {
   customFields: {
     release: latestRelease(),
     heroPolicy: heroPolicy(),
+    fwlExamples: fwlExamples(),
     latestPost: latestPost(),
   },
 

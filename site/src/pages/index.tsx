@@ -186,7 +186,7 @@ function Measured(): React.ReactElement {
           <Figure value="46 / 47 / 22" source={{
             to: '/benchmarks/conformance/', label: 'Conformance'}}>
             upstream NetworkPolicy, Services and DualStack specs passed,
-            none failed, on kind with 0.16.0
+            none failed, on kind with 0.17.0
           </Figure>
         </div>
         <div className="e-teaser">

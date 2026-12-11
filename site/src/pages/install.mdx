@@ -36,45 +36,35 @@ The [Kubernetes guide](/docs/kubernetes/) has every option, and [GKE](/docs/gke/
 
 ## Debian 13: the firewall
 
-### The release package
+### APT repository
 
-Each release carries a `.deb` for Debian 13 on amd64. Download it with `SHA256SUMS` and check it:
+f installs from einheit's APT repository on Debian 13 (amd64). The repository is signed with the key at `https://einheit.dev/repo/key.gpg`, `einheit APT archive <ci@einheit.dev>`, fingerprint `9F59 70C1 4BD6 1823 FA30  0FAD 0D10 8503 EA4C 13AD`; `gpg --show-keys /usr/share/keyrings/einheit-archive-keyring.asc` shows it after the download.
 
-<ReleaseCode>{s.debChecked}</ReleaseCode>
+<ReleaseCode>{s.apt}</ReleaseCode>
+
+`f-firewall` is all of f; `f-firewall-core` alone is the firewall without the CLI, the console or the appliance's services ([which packages](/docs/install/#which-packages)). The repository has two channels: `stable`, the releases, and `testing`, the releases and their candidates. An appliance updates itself from it, with a confirm window and the way back; a host or a Kubernetes node is upgraded by apt ([updating](/docs/install/#updating)).
 
 Then [host firewall in ten minutes](/docs/host-firewall/) takes a server that keeps its own network to your own policy loaded, and [installing f](/docs/install/) covers a board or a box that routes between zones.
 
-### APT repository
+### The release packages
 
-:::caution Not live yet
+Each release also carries its `.deb` packages for Debian 13 on amd64, six of them since 0.17. Download them with `SHA256SUMS` and check them:
 
-The APT repository at `einheit.dev/repo` is not published yet: the commands below fail until it is. Use [the release package](#the-release-package) until this note is gone.
+<ReleaseCode>{s.debChecked}</ReleaseCode>
 
-:::
-
-Once it is live, f installs and upgrades with apt (Debian 13, amd64):
-
-```bash
-curl -fsSL https://einheit.dev/repo/key.gpg | \
-  sudo gpg --dearmor -o /usr/share/keyrings/einheit-f.gpg
-
-echo "deb [arch=amd64 signed-by=/usr/share/keyrings/einheit-f.gpg] \
-  https://einheit.dev/repo stable main" | \
-  sudo tee /etc/apt/sources.list.d/einheit-f.list
-
-sudo apt update && sudo apt install f-firewall
-```
-
-The repository carries the `.deb` of every release; `apt install f-firewall=<version>-1` pins one.
+Without `gh`, <code>curl -LO https://github.com/einheitdev/f/releases/download/v<Release />/&lt;file&gt;</code> fetches each file.
 
 ### The other release files
 
-Each [release](https://github.com/einheitdev/f/releases) carries five files; `sha256sum -c --ignore-missing SHA256SUMS` checks whichever you downloaded.
+Each [release](https://github.com/einheitdev/f/releases) carries these files; `sha256sum -c --ignore-missing SHA256SUMS` checks whichever you downloaded.
 
 | file | what it is |
 |---|---|
-| `f-firewall_<version>-1_amd64.deb` | f for Debian 13 |
-| `f-firewall-<version>-Linux.tar.gz` | the same files as a tree, without the package's dependencies or its install script ([what the release publishes](/docs/install/#what-the-release-publishes)) |
+| `f-firewall-core_<version>-1_amd64.deb` | the firewall alone: `fwd`, `fctl` and the compiler `fwl` |
+| `f-cli_…`, `f-console_…`, `f-appliance_…`, `f-kubernetes_…` | the CLI, the web console, the appliance's services (updates, backups, the configuration's history) and the CNI, around the core ([which packages](/docs/install/#which-packages)) |
+| `f-firewall_<version>-1_amd64.deb` | depends on the five above: all of f |
+| `f-firewall-core-<version>.tar.gz` | the core's own source |
+| `f-firewall-<version>-Linux.tar.gz` | the same files as the packages, as a tree, without their dependencies or install scripts ([what the release publishes](/docs/install/#what-the-release-publishes)) |
 | `fwl-<version>-py3-none-any.whl` | the policy compiler alone, to `pip install` on a laptop or in CI ([FWL guide, before you start](/docs/fwl/#before-you-start)) |
 | `f-<version>.tgz` | the Helm chart, the same as `oci://ghcr.io/einheitdev/charts/f` |
 | `SHA256SUMS` | the SHA-256 of each file above |
@@ -85,7 +75,7 @@ For amd64 and arm64. ghcr.io/einheitdev is the canonical registry; Docker Hub mi
 
 | image | ghcr.io | Docker Hub |
 |---|---|---|
-| f, which runs `fd` | <code>ghcr.io/einheitdev/f:<Release /></code> | <code>kruskowski/f:<Release /></code> |
+| f, which runs `fwd` | <code>ghcr.io/einheitdev/f:<Release /></code> | <code>kruskowski/f:<Release /></code> |
 | the FWL compiler and `f-agent` | <code>ghcr.io/einheitdev/f-compiler:<Release /></code> | <code>kruskowski/f:<Release />-compiler</code> |
 
 [f in a container](/docs/container/) has how to run them.

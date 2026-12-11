@@ -305,7 +305,7 @@ export default function Kubernetes(): React.ReactElement {
                 <thead>
                   <tr>
                     <th>suite</th>
-                    <th>kind, 0.16.0</th>
+                    <th>kind, 0.17.0</th>
                     <th>GKE, 0.15.0</th>
                     <th>EKS, 0.15.0</th>
                   </tr>

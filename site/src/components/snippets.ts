@@ -22,12 +22,22 @@ helm install f oci://ghcr.io/einheitdev/charts/f --version {{V}} \\
   --namespace kube-system --set-string config.api-host=$API \\
   --set-string config.api-port=6443 --set-string config.nodeports=1`;
 
-const download = 'https://github.com/einheitdev/f/releases/download/v{{V}}';
+// einheit's APT repository at einheit.dev/repo, as f's README and
+// docs/install.md write it (ReleaseCode trims the leading newline).
+export const apt = `
+sudo curl -fsSLo /usr/share/keyrings/einheit-archive-keyring.asc \\
+  https://einheit.dev/repo/key.gpg
+sudo tee /etc/apt/sources.list.d/einheit-f.sources <<'EOF'
+Types: deb
+URIs: https://einheit.dev/repo
+Suites: stable
+Components: main
+Signed-By: /usr/share/keyrings/einheit-archive-keyring.asc
+EOF
+sudo apt update && sudo apt install f-firewall`;
 
-export const deb = `curl -fsSLO ${download}/f-firewall_{{V}}-1_amd64.deb
-sudo apt install ./f-firewall_{{V}}-1_amd64.deb`;
-
-export const debChecked = `curl -LO ${download}/f-firewall_{{V}}-1_amd64.deb
-curl -LO ${download}/SHA256SUMS
+// The release's packages, checked: docs/install.md's host path.
+export const debChecked = `gh release download v{{V}} --repo einheitdev/f \\
+  --pattern '*.deb' --pattern SHA256SUMS
 sha256sum -c --ignore-missing SHA256SUMS
-sudo apt install ./f-firewall_{{V}}-1_amd64.deb`;
+sudo apt install ./f-*_{{V}}-1_amd64.deb`;

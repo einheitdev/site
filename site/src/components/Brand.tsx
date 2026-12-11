@@ -144,10 +144,14 @@ export function PolicyCode({source}: {source: string}): React.ReactElement {
   );
 }
 
-// Plain FWL in a panel body.
-export function FwlCode({source}: {source: string}): React.ReactElement {
+// Plain FWL in a panel body. With `wrap`, a long line wraps with a
+// hanging indent rather than scrolling.
+export function FwlCode({source, wrap = false}: {
+  source: string;
+  wrap?: boolean;
+}): React.ReactElement {
   return (
-    <pre className="e-panel__body e-code">
+    <pre className={clsx('e-panel__body e-code', wrap && 'e-code--wrap')}>
       {source.split('\n').map((line, i) => (
         <div key={i}>
           {fwlTokens(line).map(([cls, text], j) => (
