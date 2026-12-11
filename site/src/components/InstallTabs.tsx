@@ -2,7 +2,7 @@ import React from 'react';
 import Tabs from '@theme/Tabs';
 import TabItem from '@theme/TabItem';
 import ReleaseCode from '@site/src/components/ReleaseCode';
-import {kubectlF, helm, deb} from '@site/src/components/snippets';
+import {kubectlF, helm, apt} from '@site/src/components/snippets';
 
 // The one-line installs on the landing page; /install/ has the rest.
 export default function InstallTabs(): React.ReactElement {
@@ -19,7 +19,7 @@ export default function InstallTabs(): React.ReactElement {
         <ReleaseCode>{helm}</ReleaseCode>
       </TabItem>
       <TabItem value="deb">
-        <ReleaseCode>{deb}</ReleaseCode>
+        <ReleaseCode>{apt}</ReleaseCode>
       </TabItem>
     </Tabs>
   );

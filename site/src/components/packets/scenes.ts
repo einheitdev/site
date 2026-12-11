@@ -65,20 +65,21 @@ const blocklist: Scene = {
 const BURST = [3.2, 3.62, 4.04, 4.46, 4.88];
 const QUEUE = 0.22;
 
-// README.md, "A firewall you program": ban a SYN flood's sources (the
-// same example as /firewall/'s syn-flood.fw).
+// fwl/examples/trap_ban.fw: ban a SYN flood's sources (the same
+// example as /firewall/'s trap_ban.fw, which the page reads from f).
 const ban: Scene = {
   id: 'ban',
-  source: 'README.md',
+  source: 'fwl/examples/trap_ban.fw',
   title: 'Learned ban',
   topic: 'rates',
-  file: 'syn-flood.fw',
+  file: 'trap_ban.fw',
   doc: '/docs/fwl/07-rate-limiting/',
   docLabel: 'Rate limiting, step 7 of the FWL guide',
   caption: 'Packets under the rate fall through to default allow; the '
     + 'packet that crosses it is remembered in banned, and from then on '
-    + 'every packet from that source is dropped, while the other '
-    + 'source carries on. Time is slowed: the rate is 100 a second.',
+    + 'every packet from that source is dropped by the first rule, while '
+    + 'the other source carries on. Time is slowed: the rate is 50 a '
+    + 'second.',
   lang: 'fwl',
   lines: [
     'table banned {',
@@ -88,12 +89,15 @@ const ban: Scene = {
     '}',
     '',
     '@xdp(eth0)',
-    'remember pkt.src_ip in banned if pkt.proto == tcp and pkt.tcp.syn',
-    '    and not pkt.tcp.ack limited by rate_limit(100, per=src_ip)',
+    'drop if pkt.src_ip in banned',
+    'remember pkt.src_ip in banned if pkt.proto == tcp and pkt.dst_port '
+      + 'in [23, 445, 3389]',
+    'remember pkt.src_ip in banned if pkt.proto == tcp and pkt.tcp.syn '
+      + 'and not pkt.tcp.ack limited by rate_limit(50, per=src_ip)',
     'drop if pkt.src_ip in banned',
     'default allow',
   ],
-  rules: {remember: [7, 8], drop: [9], allow: [10]},
+  rules: {banned: [7], remember: [9], drop: [10], allow: [11]},
   gate: {x: 0.5, y: 0.56, label: 'eth0'},
   nodes: [
     {id: 'client', x: 0.04, y: 0.3, label: '198.51.100.4'},
@@ -120,7 +124,7 @@ const ban: Scene = {
      verdict: 'pass', tag: 'SYN', counts: 'banned',
      note: 'a different source: allowed'},
     ...[8.3, 8.85, 9.4].map((at) => ({
-      at, from: 'flood', to: 'host', rules: ['drop'],
+      at, from: 'flood', to: 'host', rules: ['banned'],
       verdict: 'drop' as const, hold: 0.3, tag: 'SYN', touch: 'banned',
       note: '203.0.113.9 is in banned: dropped'})),
     {at: 10.2, from: 'client', to: 'host', rules: ['allow'],
