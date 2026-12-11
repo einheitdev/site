@@ -19,7 +19,7 @@ export const MODULES = [
 
 /** The names the bundle defines that callers use. */
 export const NAMES = [
-  'fwlTokens', 'yamlTokens', 'drive', 'parseColor', 'mix', 'luminance',
+  'fwlTokens', 'yamlTokens', 'fwlGrammar', 'consoleGrammar', 'drive', 'parseColor', 'mix', 'luminance',
   'shades', 'projection', 'ISO', 'cubeWidth', 'edgeWidth', 'rng',
   'buildShape', 'extent', 'viewAngle', 'SWAY', 'fieldRenderer', 'hero',
   'wall', 'layers', 'cluster', 'sceneState', 'sceneRenderer', 'activeKey',

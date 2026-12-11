@@ -827,14 +827,9 @@ button:focus-visible,
 }
 
 .e-blog-head h1 {
+  margin-bottom: 0;
   font-weight: 500;
   letter-spacing: -0.03em;
-}
-
-.e-blog-head p {
-  max-width: 62ch;
-  margin: 0;
-  color: var(--e-ink-2);
 }
 
 /* The search box (docusaurus-search-local): a hairline field in the

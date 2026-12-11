@@ -1,0 +1,120 @@
+---
+title: "Introducing einheit f: a firewall you program"
+slug: introducing-f
+authors: karl
+tags: [firewall, kubernetes, ebpf, fwl]
+description: "What einheit f is and what it can do: a firewall for Linux servers and routers, and a Kubernetes CNI with the same firewall built in, with policy written as a short program."
+image: /img/blog/introducing-f.png
+card: hero
+---
+
+import PostCard from '@site/src/components/PostCard';
+
+<PostCard slug="introducing-f" />
+
+einheit f (f for short) is a firewall you program, not configure. It runs on a Linux server or router, and as the network of a Kubernetes cluster, and in both places the policy is a short program in one small language, FWL. I build it, it is MIT-licensed, and as I write the release is 0.16.0.
+
+This post is the overview: what a policy looks like, what f can do on a box and in a cluster, and how you test a policy before it runs.
+
+{/* truncate */}
+
+## A policy is a program
+
+A rule in a firewall usually says who may talk to whom: this address, that port, allow or drop. What to do about a source because of how it behaves is left to a second tool beside the firewall, one that reads a log, decides, and rewrites a list of addresses.
+
+In f the policy does that itself. This one bans, for an hour, any source that opens more than 100 TCP connections a second:
+
+```fwl
+table banned {
+  kind = ipv4
+  max = 1000000
+  ttl = 3600
+}
+
+@xdp(eth0)
+remember pkt.src_ip in banned if pkt.proto == tcp and pkt.tcp.syn
+    and not pkt.tcp.ack limited by rate_limit(100, per=src_ip)
+drop if pkt.src_ip in banned
+default allow
+```
+
+Rules are read top to bottom. `remember` puts a source into the table when it crosses the rate, `drop` refuses everything from a source that is in it, and an entry expires after its `ttl`. The counting, the table and the drop all happen in the kernel, where the packet arrives: there is no log parser and no fail2ban, and nothing has to keep up with the flood from outside.
+
+The [home page](/) plays this policy and four others, packet by packet.
+
+## On a server or a router
+
+The firewall installs from a package on Debian 13. On a server it filters the host's own ports and leaves addresses and routes to whatever set them up; [host firewall in ten minutes](/docs/host-firewall/) walks through that. On a box with two ports it is the router in front of a network; that is the [first hour](/docs/first-hour/).
+
+What a policy can say, each with its step in the [FWL guide](/docs/fwl/):
+
+- **Stateful filtering between zones.** Interfaces are grouped into [zones](/docs/fwl/03-zones/), rules match addresses, ports, TCP flags and ICMP, and [connection tracking](/docs/fwl/04-stateful/) lets answers back in.
+- **NAT.** [Masquerade, source and destination NAT and port forwarding](/docs/fwl/06-nat/): enough for a real gateway.
+- **Rate limits and learned bans**, as above, per source or [however you scope them](/docs/fwl/07-rate-limiting/).
+- **Blocklists as data.** A table loaded from a file holds a whole threat feed, and the lookup costs the same with 50,000 prefixes in it as with 1,000.
+- **Counters and logs**, to [see what a policy is doing](/docs/fwl/05-observability/).
+
+A changed policy is swapped in without dropping a packet or a connection.
+
+## In a Kubernetes cluster
+
+As a CNI, f is the cluster's pod network and replaces kube-proxy as well: pod networking, NetworkPolicy, Services of every type, masquerade, IPv4 and IPv6, and WireGuard between nodes. On bare metal it gives [LoadBalancer Services](/docs/loadbalancer/) their addresses and runs under your [ingress controller](/docs/ingress/). It has been run on kind, GKE and EKS.
+
+NetworkPolicy says which pods may talk to which. It has no way to ban a source for what it does, to rate-limit per source, or to keep a blocklist as data. So f adds:
+
+- **[FirewallPolicy](/docs/kubernetes/#firewallpolicy-policy-written-in-fwl)**: an FWL program for the pods you select. A ban like the one above, in front of your web pods, is one of these. It only ever takes traffic away, so it cannot open what a NetworkPolicy closes.
+- **[FQDNPolicy](/docs/kubernetes/#egress-to-dns-names-fqdnpolicy)**: "these pods may reach `api.example.com` on 443". Each node learns the addresses from the DNS answers its pods receive, with no DNS proxy.
+- **[explain and simulate](/docs/explain/)**: `kubectl f explain` says what would happen to a packet and which policy decides, without sending it. `kubectl f simulate` asks the same of policies you have not applied yet.
+
+The [post on the CNI](/blog/f-kubernetes-cni/) goes through these in detail, with the measurements against Cilium.
+
+## Test your policy
+
+A policy is code, so you can run packets through it before the box does. A test case is a small file: one packet, and the verdict you expect. Take a policy that admits SSH and ping and drops everything else, `rules.fw`:
+
+```fwl
+@xdp(eth0)
+allow if pkt.proto == tcp and pkt.dst_port == 22
+allow if pkt.proto == icmp
+default drop
+```
+
+This case, `tests/telnet.pkt`, says telnet must not get in. A second one, `ssh.pkt`, says SSH must:
+
+```yaml
+name: telnet does not
+test_packet:
+  builder: tcp(src_ip="192.0.2.10", dst_ip="192.0.2.1", src_port=40000, dst_port=23, syn=true)
+expected:
+  bpf_action: drop
+```
+
+`fwl test` runs the cases on a laptop or in CI, without touching an interface:
+
+```console
+$ fwl test --source rules.fw tests/
+PASS  ssh.pkt  (SSH reaches the box)
+PASS  telnet.pkt  (telnet does not)
+
+2/2 cases passed
+```
+
+Under each case it also prints the three checks the case went through, left out here: that the case is well formed, fwl's interpreter, and, as root, the compiled program run in the kernel. A case that does not get the verdict it expects fails, and `fwl test` exits 1, so CI stops the change. [Step 10 of the FWL guide](/docs/fwl/10-testing/) has the rest.
+
+In a cluster a FirewallPolicy carries the same kind of cases in its `tests:` field. Every node runs them before it enforces a new version; one that fails never reaches a packet, and the version that last passed stays in force.
+
+## Measured
+
+Every number on this site comes from a run that is written up with its method and its caveats, and the write-ups say where f loses.
+
+- **The firewall** forwards 10 GbE on a small ARM board: 10.83 Gb/s in both directions at IMIX, and 10.70 Gb/s through a blocklist of 10,000 prefixes. [Performance](/benchmarks/performance/).
+- **The CNI**, against upstream Cilium 1.20.5 on GKE, used 34.5-37.3% of Cilium's memory with the same history, and was ahead on one node on every cluster. Its p99 latency across nodes was higher in three of four runs on one pair of clusters. [The comparison](/benchmarks/performance/#f-0150-against-upstream-cilium).
+- **Conformance**: the upstream NetworkPolicy, Services and DualStack suites pass on kind, 46, 47 and 22 specs with none failed. [Conformance](/benchmarks/conformance/).
+
+## Try it
+
+- **On Kubernetes**: the [quickstart on kind](/docs/quickstart-kind/) takes about five minutes on a machine with Docker, and ends with a NetworkPolicy, an FQDNPolicy and a FirewallPolicy.
+- **On a server**: [host firewall in ten minutes](/docs/host-firewall/), on Debian 13.
+- **The language**: the [FWL guide](/docs/fwl/), ten steps from a first policy to testing one.
+
+The code is at [github.com/einheitdev/f](https://github.com/einheitdev/f). Issues and pull requests are welcome.

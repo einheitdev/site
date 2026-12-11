@@ -31,6 +31,18 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 tools/f_release.py fetch
 
+      # brand/cards.py draws its fields with the site's own renderer
+      # (site/scripts/field_svg.mjs), which node runs.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: The site's packages
+        run: npm ci
+        working-directory: site
+
       - name: flake8
         run: /tmp/venv/bin/flake8 tools brand
 

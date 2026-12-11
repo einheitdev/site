@@ -130,6 +130,42 @@ def test_page_rewrites_outside_code_only():
   assert got[6] == "[c](../LICENSE)"
   assert got[8] == f"[d]: {BLOB}/LICENSE"
 
+def test_a_terminal_session_is_marked_console():
+  """A block with no language, or text, that holds a "$ " prompt gets
+  the language console, with its indent kept; a block in another
+  language, one with no prompt, and prose are left alone."""
+  lines = [
+    "A $ in prose.",
+    "```", "$ fwl check a.fw", "ok", "```",
+    "  ```text", "  $ fwl test tests/", "  PASS", "  ```",
+    "```sh", "$ make", "```",
+    "```", "PASS  ssh.pkt", "costs $ 5", "```",
+    "~~~", "$ ls", "~~~",
+  ]
+  got = site_docs.sessions(lines)
+  assert got[1] == "```console"
+  assert got[5] == "  ```console"
+  assert got[9] == "```sh"
+  assert got[12] == "```"
+  assert got[16] == "~~~console"
+  changed = [i for i, (a, b) in enumerate(zip(lines, got)) if a != b]
+  assert changed == [1, 5, 16]
+
+def test_a_page_marks_its_sessions():
+  """page() applies it, and still leaves fenced lines unrewritten."""
+  text = "# T\n```\n$ cat [x](../LICENSE)\n```\n"
+  got = linker().page(text, "docs/install.md").split("\n")
+  assert got[4:7] == ["```console", "$ cat [x](../LICENSE)", "```"]
+
+def test_the_docs_landing_page_has_a_description():
+  """The landing page gets a description in its front matter, quoted
+  for YAML; a page without one keeps Docusaurus's own."""
+  got = linker().page("# f: documentation\n", "docs/README.md").split("\n")
+  assert got[0] == "---" and got[3] == "---"
+  assert got[2].startswith('description: "The documentation of einheit f')
+  other = linker().page("# I\n", "docs/install.md").split("\n")
+  assert other[2] == "---"
+
 def test_generate(tmp_path):
   """A small tree end to end: pages, images (served from /img/f/ too)
   and the overlay written, version.json naming the release, a stale
@@ -166,6 +202,47 @@ def test_generate(tmp_path):
     out / "benchmarks" / "performance.md").read_text()
   assert json.loads((out / "static" / "version.json").read_text()) == {
     "f": TAG, "commit": "abc123"}
+
+def chart_tree(tmp_path):
+  """An f with one chart, light and dark, and a site that has drawn
+  both again for TAG, with a chart f does not have and a directory for
+  another release."""
+  root = tmp_path / "f"
+  (root / "docs" / "img").mkdir(parents=True)
+  (root / "docs" / "performance.md").write_text("# P\n![c](img/c.png)\n")
+  (root / "docs" / "img" / "c.png").write_bytes(b"old")
+  (root / "docs" / "img" / "c-dark.png").write_bytes(b"old dark")
+  site = tmp_path / "site"
+  for tag in (TAG, "v0.1.0"):
+    (site / "charts" / tag).mkdir(parents=True)
+    (site / "charts" / tag / "c.png").write_bytes(tag.encode())
+    (site / "charts" / tag / "c-dark.png").write_bytes(tag.encode() + b"d")
+  (site / "charts" / TAG / "new.png").write_bytes(b"not f's")
+  return root, site
+
+def test_a_chart_drawn_again_for_the_release_stands_in(tmp_path):
+  """site/charts/<tag>/ replaces that release's charts wherever they are
+  served, both drawings, and adds none of its own."""
+  root, site = chart_tree(tmp_path)
+  out = tmp_path / "out"
+  site_docs.generate(root, out, site, TAG, "abc123")
+  for where in ("benchmarks/img", "docs/img", "static/img/f"):
+    assert (out / where / "c.png").read_bytes() == TAG.encode()
+    assert (out / where / "c-dark.png").read_bytes() == TAG.encode() + b"d"
+    assert not (out / where / "new.png").exists()
+
+def test_charts_drawn_for_another_release_are_not_used(tmp_path):
+  """A later release brings its own charts: the directory of an earlier
+  one is left alone, and named as done with."""
+  root, site = chart_tree(tmp_path)
+  out = tmp_path / "out"
+  site_docs.generate(root, out, site, "v0.99.0", "abc123")
+  assert (out / "benchmarks" / "img" / "c.png").read_bytes() == b"old"
+  assert (out / "docs" / "img" / "c-dark.png").read_bytes() == b"old dark"
+  assert [d.name for d in site_docs.unused_charts(site, "v0.99.0")] == [
+    "v0.1.0", TAG]
+  assert [d.name for d in site_docs.unused_charts(site, TAG)] == ["v0.1.0"]
+  assert site_docs.unused_charts(tmp_path / "nowhere", TAG) == []
 
 def test_a_chart_without_its_dark_drawing_has_the_light_one():
   """A release from before the dark drawings: the light chart stands in

@@ -286,5 +286,8 @@ const tested: Scene = {
 /** Every scene, by id. */
 export const SCENES = {blocklist, ban, gateway, dns, tested};
 
-/** The scenes in the order the home page shows them. */
-export const SCENE_ORDER: Scene[] = [blocklist, ban, gateway, dns, tested];
+/**
+ * The scenes in the order the home page shows them: the learned ban
+ * first, because a policy that remembers is what a rule table lacks.
+ */
+export const SCENE_ORDER: Scene[] = [ban, blocklist, gateway, dns, tested];
