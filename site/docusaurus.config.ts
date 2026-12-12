@@ -328,6 +328,7 @@ const config: Config = {
           items: [
             {to: '/kubernetes/', label: 'Kubernetes CNI'},
             {to: '/firewall/', label: 'Firewall'},
+            {to: '/xdp-drivers/', label: 'XDP driver finder'},
             {to: '/docs/loadbalancer/', label: 'Load balancing'},
             {to: '/docs/ingress/', label: 'Ingress'},
             {to: '/install/', label: 'Install'},
