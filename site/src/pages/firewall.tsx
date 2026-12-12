@@ -428,7 +428,8 @@ export default function Firewall(): React.ReactElement {
               Before you run it in front of anything: the{' '}
               <Link to="/docs/concepts/">concepts</Link>, and{' '}
               <Link to="/docs/recovery/">recovery</Link> for when a policy
-              locks you out.
+              locks you out. Whether your network card runs f at full
+              speed: the <Link to="/xdp-drivers/">XDP driver finder</Link>.
             </p>
           </div>
         </section>

@@ -44,6 +44,8 @@ f installs from einheit's APT repository on Debian 13 (amd64). The repository is
 
 `f-firewall` is all of f; `f-firewall-core` alone is the firewall without the CLI, the console or the appliance's services ([which packages](/docs/install/#which-packages)). The repository has two channels: `stable`, the releases, and `testing`, the releases and their candidates. An appliance updates itself from it, with a confirm window and the way back; a host or a Kubernetes node is upgraded by apt ([updating](/docs/install/#updating)).
 
+f needs Linux 6.6 or later, and is fastest on a network card whose driver has native XDP: the [XDP driver finder](/xdp-drivers/) says whether yours does, in your distribution's kernel.
+
 Then [host firewall in ten minutes](/docs/host-firewall/) takes a server that keeps its own network to your own policy loaded, and [installing f](/docs/install/) covers a board or a box that routes between zones.
 
 ### The release packages
