@@ -1570,3 +1570,314 @@ pre.e-scene__code {
     height: 14rem;
   }
 }
+
+/* The XDP driver finder (/xdp-drivers/). Yes and no are ink and muted,
+   never red: the red is f's, and marks only its verdict. */
+.e-hero--short {
+  padding: 6.5rem 0 1rem;
+}
+
+.e-section--tight {
+  padding-top: 2rem;
+}
+
+.e-section.e-section--tight + .e-section {
+  border-top: 1px solid var(--e-rule);
+}
+
+.e-xdp {
+  max-width: 54rem;
+}
+
+.e-xdp__form {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 1rem 1.5rem;
+  align-items: end;
+}
+
+.e-xdp__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.e-xdp__key {
+  font-family: var(--e-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--e-muted);
+}
+
+.e-xdp__field input,
+.e-xdp__field select {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.6rem 0.85rem;
+  border: var(--e-border) solid var(--e-ink);
+  border-radius: 2px;
+  background: var(--e-paper);
+  color: var(--e-ink);
+  font-family: var(--e-sans);
+  font-size: 1.05rem;
+}
+
+.e-xdp__field select {
+  font-size: 0.95rem;
+}
+
+.e-xdp__field input::placeholder {
+  color: var(--e-muted);
+}
+
+.e-xdp__field input:focus-visible,
+.e-xdp__field select:focus-visible,
+.e-xdp__chip:focus-visible,
+.e-xdp__more:focus-visible {
+  outline: 2px solid var(--e-ink);
+  outline-offset: 2px;
+}
+
+.e-xdp__examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1.25rem 0 0;
+}
+
+.e-xdp__examples .e-xdp__key {
+  margin-right: 0.25rem;
+}
+
+.e-xdp__chip {
+  padding: 0.3rem 0.65rem;
+  border: 1px solid var(--e-rule-2);
+  border-radius: 2px;
+  background: transparent;
+  color: var(--e-ink-2);
+  font-family: var(--e-mono);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.e-xdp__chip:hover {
+  border-color: var(--e-ink);
+  color: var(--e-ink);
+}
+
+.e-xdp__note {
+  max-width: 66ch;
+  margin: 1.5rem 0 0;
+  padding-left: 1rem;
+  border-left: 2px solid var(--e-rule-2);
+  color: var(--e-ink-2);
+  font-size: 0.95rem;
+}
+
+.e-xdp__empty,
+.e-xdp__count {
+  margin: 2.5rem 0 0;
+  color: var(--e-muted);
+}
+
+.e-xdp__count {
+  font-family: var(--e-mono);
+  font-size: 0.8rem;
+}
+
+.e-xdp__result {
+  margin-top: 1.5rem;
+  padding-top: 2rem;
+  border-top: var(--e-border) solid var(--e-ink);
+}
+
+.e-xdp__count + .e-xdp__result {
+  margin-top: 1rem;
+}
+
+.e-xdp__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+}
+
+.e-xdp__name {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 500;
+}
+
+.e-xdp__name code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+}
+
+.e-xdp__title {
+  margin: 0;
+  color: var(--e-ink-2);
+}
+
+.e-xdp__measured {
+  margin: 0.75rem 0 0;
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+
+.e-xdp__devices {
+  max-width: 70ch;
+  margin: 0.75rem 0 0;
+  color: var(--e-ink-2);
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+
+.e-xdp__more {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--e-ink);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.e-xdp__caps {
+  display: table;
+  width: 100%;
+  margin: 1.5rem 0 0;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.e-xdp__caps tr {
+  border: 0;
+  border-bottom: 1px solid var(--e-rule);
+  background: transparent;
+}
+
+.e-xdp__caps tr:first-child {
+  border-top: 1px solid var(--e-rule);
+}
+
+.e-xdp__caps th,
+.e-xdp__caps td {
+  border: 0;
+  padding: 0.6rem 1rem 0.6rem 0;
+  text-align: left;
+  vertical-align: top;
+}
+
+.e-xdp__caps th {
+  width: 55%;
+  font-weight: 500;
+}
+
+.e-xdp__caps td {
+  padding-right: 0;
+  font-family: var(--e-mono);
+  font-size: 0.88rem;
+}
+
+.e-xdp__hint {
+  display: block;
+  margin-top: 0.15rem;
+  color: var(--e-muted);
+  font-size: 0.82rem;
+  font-weight: 400;
+}
+
+.e-xdp__yes {
+  color: var(--e-ink);
+  font-weight: 600;
+}
+
+.e-xdp__no {
+  color: var(--e-muted);
+}
+
+.e-xdp__since {
+  font-weight: 400;
+  color: var(--e-ink-2);
+}
+
+.e-xdp__features {
+  overflow-wrap: anywhere;
+}
+
+.e-xdp__verdict {
+  margin: 1.5rem 0 0;
+  padding: 1rem 1.25rem;
+  background: var(--e-surface);
+  border-left: 3px solid var(--e-ink);
+}
+
+.e-xdp__verdict--generic,
+.e-xdp__verdict--absent,
+.e-xdp__verdict--old-kernel {
+  border-left-color: var(--e-rule-2);
+}
+
+.e-xdp__verdict p {
+  margin: 0;
+}
+
+.e-xdp__verdict-title {
+  font-weight: 600;
+}
+
+.e-xdp__verdict-text {
+  margin-top: 0.35rem !important;
+  max-width: 70ch;
+  color: var(--e-ink-2);
+  font-size: 0.95rem;
+}
+
+/* The one red on the page: f's mark beside its verdict. */
+.e-xdp__f {
+  display: inline-block;
+  min-width: 1.5em;
+  margin-right: 0.35rem;
+  padding: 0 0.3em;
+  background: var(--e-red);
+  color: var(--e-on-red);
+  font-family: var(--e-mono);
+  font-weight: 600;
+  text-align: center;
+}
+
+.e-xdp__meta {
+  margin: 1rem 0 0;
+  color: var(--e-muted);
+  font-family: var(--e-mono);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+
+.e-xdp__meta a {
+  color: var(--e-ink-2);
+}
+
+.e-xdp__needs p + p {
+  margin-top: 1.25rem;
+}
+
+@media (max-width: 600px) {
+  .e-hero--short {
+    padding: 4rem 0 0;
+  }
+
+  .e-xdp__form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .e-xdp__caps th {
+    width: 58%;
+  }
+}

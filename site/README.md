@@ -25,6 +25,7 @@ The Kubernetes page's FirewallPolicy is read from f's [docs/quickstart-kind.md](
 |---|---|
 | `/`, `/kubernetes/`, `/firewall/` | [src/pages/](src/pages/) (`index.tsx`, `kubernetes.tsx`, `firewall.tsx`), React |
 | `/install/` | [src/pages/install.mdx](src/pages/install.mdx) |
+| `/xdp-drivers/` | [src/pages/xdp-drivers.tsx](src/pages/xdp-drivers.tsx), with [static/data/xdp-drivers.json](static/data/xdp-drivers.json) generated from the Linux source ([below](#the-xdp-driver-finder)) |
 | `/docs/` | f's [docs/](https://github.com/einheitdev/f/blob/master/docs/README.md) at its latest release, generated, never edited here |
 | `/docs/changelog/` | f's [CHANGELOG.md](https://github.com/einheitdev/f/blob/master/CHANGELOG.md) at its latest release, generated |
 | `/benchmarks/` | [benchmarks/index.mdx](benchmarks/index.mdx), a summary that quotes the two pages below |
@@ -70,6 +71,18 @@ The Python tools' tests, from the repository's root: `python3 -m pytest -q tools
 ## The blog
 
 A post with `draft: true` in its front matter shows under `npm start` and is left out of `npm run build`, so it is not published. While no post is published there is no `/blog/` and the navbar does not link it. The launch post is drafted outside this repo until it is reviewed; it goes in as `blog/<date>-<slug>/index.mdx`. Each post has a card, its title beside one of the site's fields (the post's `card:` front matter names it: `hero`, `wall`, `layers` or `cluster`), seeded by its slug, made by [brand/cards.py](../brand/README.md#social-cards): its front matter names the light one as `image:` (the post's `og:image`; the site's default is `static/img/og-default.png`), and the post opens with `<PostCard slug="<slug>" />` ([src/components/PostCard.tsx](src/components/PostCard.tsx)), which shows both drawings, the reader's theme its own, from file names that change with the drawing so a redrawn card is not held back by a cache (decorative, so an empty `alt`), which the blog's list shows too. The list has its own `h1` (`src/theme/BlogListPage/`); the blog's description is its meta description only and is not shown. Run it after adding a post or changing a title.
+
+## The XDP driver finder
+
+`/xdp-drivers/` answers "will f run fast on my network card?": a visitor types a card, chip or driver and picks a kernel or a distribution, and each matching driver shows its native XDP, XDP_REDIRECT, redirect target (`ndo_xdp_xmit`), AF_XDP zero-copy and multi-buffer support, since which release, its declared `xdp_features`, and a verdict for f. The page is [src/pages/xdp-drivers.tsx](src/pages/xdp-drivers.tsx), its search, verdicts and distributions [src/components/xdp/finder.ts](src/components/xdp/finder.ts) (a distribution's kernel is in `DISTROS`; update it when one moves), and `npm test` holds them to the data (`scripts/xdp.test.mjs`).
+
+The data, [static/data/xdp-drivers.json](static/data/xdp-drivers.json), is read from the Linux source of every release from 4.8 to the newest by [tools/xdp_drivers.py](../tools/xdp_drivers.py), never typed. Regenerate it after a kernel release, from the repository's root:
+
+```
+python3 tools/xdp_drivers.py
+```
+
+It keeps a partial clone of the stable tree in `~/.cache/einheit-xdp-finder/linux` (blobless, each release fetched shallow and checked out sparsely: `drivers/net` and a few headers, about 1 GB for every release since 4.8) and each release's result in `~/.cache/einheit-xdp-finder/results/`, so a re-run fetches and reads only the new releases; the first run takes about an hour. `--last v7.3` stops at a release, `--tree DIR --driver igc` reads one checkout and prints it, and `XDP_FINDER_CACHE` moves the cache. How each capability is read, and the hand-written names vendors sell parts by (`ALIASES`), are in the tool's docstrings; `python3 -m pytest -q tools/tests/test_xdp_drivers.py` tests it on small fixture trees and spot-checks the committed data against known facts (mlx5, i40e, ixgbe, virtio_net, r8169, igc, veth, bnxt, ice, ena, stmmac).
 
 ## How it deploys
 
