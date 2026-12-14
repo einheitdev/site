@@ -1,0 +1,145 @@
+---
+title: "Filtering by name: where f's Layer 7 stands"
+slug: filtering-by-name
+authors: karl
+tags: [firewall, kubernetes, ebpf, tls, quic]
+description: "f can now decide a connection by the name it asks for: TLS SNI, HTTP Host and QUIC, on a gateway and in Kubernetes, without a proxy. How it works, what it costs, what real browsers do, and what it cannot see."
+image: /img/blog/filtering-by-name.png
+card: layers
+draft: true
+---
+
+import PostCard from '@site/src/components/PostCard';
+
+<PostCard slug="filtering-by-name" />
+
+Until now f decided a packet by what the packet says: addresses, ports, flags, and what came before it on the same connection. The question people actually ask of a firewall is often a different one: may this machine reach `tiktok.com`? May this pod talk to `api.stripe.com`, and nothing else behind the same CDN address?
+
+f can now answer that. A rule can decide a connection by the name its client asks for: the server name in a TLS ClientHello, over TCP or in QUIC (HTTP/3), or the `Host` of an HTTP request. It works on a gateway and in a Kubernetes cluster, and it does it without a proxy. This post is where that work stands: what is built, how it works, what it costs, what real browsers do with it, and what it cannot see.
+
+It is on f's master branch and goes out with 0.18. The documentation for it is therefore on GitHub, not yet on this site: the [FWL guide's chapter on names](https://github.com/einheitdev/f/blob/master/docs/fwl/11-layer7.md) and the [how-to](https://github.com/einheitdev/f/blob/master/docs/howto/filter-by-name.md).
+
+{/* truncate */}
+
+## A rule by name
+
+A gateway that blocks a list of names:
+
+```fwl
+table blocked_names {
+  kind = fqdn
+  max = 100000
+  source = "/var/lib/f/tables/blocked_names.txt"
+  writable = true
+}
+
+zone lan = [lan0]
+zone wan = [wan0]
+
+@xdp(lan)
+allow if conntrack(pkt).state in [established, related] and not l7
+masquerade
+drop if pkt.dst_port == 443 and tls.sni in blocked_names
+drop if pkt.dst_port == 80 and http.host in blocked_names
+redirect to wan
+
+@xdp(wan)
+redirect to lan if conntrack(pkt).state in [established, related]
+drop
+```
+
+`blocked_names.txt` holds one name a line, or `*.` and a name. The table is writable, so `einheit-f table add blocked_names '*.example.net=1'` blocks a name at once, with no recompile, and a connection that opens after that is decided by it.
+
+The fields are `tls.sni`, `tls.alpn`, `tls.ech`, `tls.present`, `quic.version`, `http.host` and `http.present`. A name is compared with `==`, `ends_with ".suffix"` (by whole labels, so `.tiktok.com` never matches `nottiktok.com`) or `in` a table. The compiler says what such a policy costs before it runs:
+
+```
+l7: zone 'lan' holds tcp/443 (rule 2), udp/443 (rule 2), tcp/80 (rule 3) for f-l7; f-l7 decides rules 2-4 and the default once per flow; fail closed: held while f-l7 is gone
+```
+
+A rule on `tls.*` that names no protocol holds TCP and UDP on its ports, so the same rule decides HTTPS and HTTP/3.
+
+## How it works: hold, read, release
+
+XDP never parses a ClientHello. The name is in the first bytes a client sends, and those can span several packets, arrive out of order, or be retransmitted with different contents by someone who wants to slip past. That is work for a program that reassembles, not for a packet filter.
+
+So the work is split. For a connection a rule by name could apply to, the datapath lets the TCP handshake through untouched, then holds the client's first data segments and copies them to a small daemon, **f-l7**. f-l7 reassembles them, reads the name, evaluates the rules once, and writes the verdict into the connection's conntrack entry. Allowed, it sends the held bytes on in the client's own segments, and from then on the connection is ordinary forwarding: one conntrack lookup a packet, in XDP. Denied, it resets the connection at both ends, so the client fails at once and the server is not left holding an open socket.
+
+There is no second TCP stack. The handshake is the client's and the server's, f-l7 only ever sees copies of the opening bytes, and nothing terminates the connection. That is the difference from the usual design, where every inspected connection ends in a proxy and a second one starts from it, and every byte of its life crosses userspace twice. Cilium does that with Envoy, even for SNI rules that never decrypt anything.
+
+The awkward parts were not the parsing. They were:
+
+- **The overlap race.** A client can send a harmless hello, let it be allowed, and send other bytes for the same sequence numbers, hoping the server keeps the second copy. A guard compares later segments against the bytes that were decided and drops any that disagree. Against an evasion client with its own TCP on raw sockets, the denied name got through 65 times in 276 attempts without the guard, and 0 in 278 with it.
+- **Leaving by the right door.** The released bytes have to leave the way forwarding would have sent them: through the NAT, by input-interface routes, into the port the rules chose. Getting that identical to forwarding took longer than everything else.
+- **f-l7 not being there.** f-l7 writes a heartbeat ten times a second. When it is older than a second, the zone's fail mode decides new connections: closed (the default) resets them, `bypass` lets them through uninspected. Connections already decided keep running either way.
+
+f-l7 itself runs with no privilege: an ordinary user, no capabilities, a seccomp filter of its own installed before it reads a byte.
+
+## QUIC
+
+HTTP/3 runs over QUIC, which encrypts almost everything. Not the first packets, though: a client's Initial packets are encrypted with keys anyone can derive from the packet itself (RFC 9001), precisely so that the server can read them. f-l7 does the same, for QUIC versions 1 and 2. That costs 0.8 µs for the keys and about 7 µs for Chrome's post-quantum hello, which needs two Initials.
+
+One finding changed the design. QUIC servers tell connections apart by connection ID, not by address and port, so a second connection on the same 4-tuple with a new ID can reach a different name. I reproduced exactly that: after one name was allowed, a second connection on the same addresses and ports reached a denied one. So for QUIC the guard never ends: every Initial on a decided flow is checked against what was decided, and a new connection is decided by its own hello.
+
+`quic.version` is a field, so `drop if pkt.dst_port == 443 and quic.version == other` refuses the versions f-l7 cannot read.
+
+## Real browsers
+
+Packet captures are not browsers, so there is now a harness that runs headless Chromium 156 and Firefox 153 ESR, with curl as the baseline, through a gateway running fwd and f-l7, against HTTP/3 and TLS origins, with DNS that publishes HTTPS records. Every check compares the protocol the browser says it used with the one the server says it answered on. Two full runs, 67 of 67 checks each.
+
+- **Allowed names** loaded over HTTP/3 straight from the HTTPS record, and the next request reused the connection.
+- **Post-quantum hellos:** every QUIC hello from both browsers offered X25519MLKEM768 and spanned two Initials, and every one was decided correctly.
+- **The cost of holding:** 20 new connections each, held against not held: Chromium's median handshake 8.7 against 7.3 ms, Firefox's 12 against 11 ms; no held connection took longer than 21 ms.
+- **A name blocked at runtime** leaves connections already open alone; the next one is denied.
+- **f-l7 stopped:** fail closed, as designed, and names load again once it is back.
+
+Denied names are where browsers differ. No hello for a denied name reached a server, over QUIC or over TCP. Both browsers try QUIC and TCP at once, and f resets the TCP attempt immediately; QUIC has no reset, so how long the browser then takes to give up is its own business:
+
+| client | gives up on a denied name after |
+|---|---|
+| Firefox | about 80 ms |
+| Chromium | about 4 s (its QUIC handshake timeout) |
+| curl `--http3` | its own `--max-time` |
+
+The run also found a bug: a denied QUIC connection's drop event said TCP. Fixed.
+
+## In Kubernetes
+
+f-l7 runs as a third container in the f DaemonSet when you ask for it (`kubectl f install --l7`, or `l7.enabled` in the chart; off by default), as an unprivileged user with no capabilities. Two policies use it:
+
+- **FQDNPolicy `tls`.** f's FQDNPolicy learns addresses from the DNS answers pods receive. A CDN serves many names from one address, so an answer for `api.stripe.com` used to admit a pod to every name on that address. With `tls: requireSNIMatch`, the connection must also say the name it was admitted for.
+- **FirewallPolicy by name.** A FirewallPolicy can drop what selected pods send by `tls.sni` or `http.host`, exact, by suffix, or from a fed table.
+
+Both hold QUIC in pods too. With L7 on and both policies in force, the upstream conformance suites pass as they do with it off: NetworkPolicy 46 of 46, Services 47 of 47, dual stack 22 of 22, natively routed and through the tunnel with WireGuard. `kubectl f drops` names the policy and the name for each refused connection.
+
+## What it costs
+
+These numbers are from the design's prototype, measured on veths in one machine (Linux 6.12, a Core i5-13600KF) and in a KVM guest. **No physical NIC has been measured yet.** That comes with the reference gateway board.
+
+| | forwarding | held and released |
+|---|---|---|
+| time to first byte, unloaded | 13 µs | 26 µs |
+| new connections a second, 16 clients | 224,507 | 128,650 |
+| one flow after the verdict | 76.6 Gbit/s | 65.5 Gbit/s |
+| eight flows after the verdict | 146.9 Gbit/s | 138.6 Gbit/s |
+
+The same prototype ran the terminate-and-relay design too: 66,734 connections a second at 16 clients and 50.4 Gbit/s for one flow. Holding gets about twice the connection rate and, once a connection is decided, costs what forwarding costs. A busy home or office gateway opens hundreds to a few thousand TLS connections a second; a busy Kubernetes node's egress, low tens of thousands.
+
+## What it cannot see
+
+This is the part I most want people to read before they rely on it.
+
+- **Encrypted Client Hello.** A browser using ECH puts its provider's public name in the clear, such as `cloudflare-ech.com`, and encrypts the real one. For those connections a rule on `tls.sni` cannot tell one site on that provider from another. Today that means most sites on Cloudflare whose DNS publishes a key. The fallback is DNS: what the client resolved, if it resolves through a resolver you trust.
+- **Connection coalescing.** A browser may send requests for several names over one HTTP/2 or HTTP/3 connection opened for the first, when one certificate covers them all and they share an address. f sees only the first name. The browser harness caught Firefox doing exactly this over HTTP/3.
+- **`http.host` is the first request's.** A keep-alive connection can carry more requests, to other hosts. Rules on paths, methods or headers are refused for that reason: they need a proxy that sees every request.
+- **QUIC connection migration**, when a client moves its connection to a new address or port, has no hello to read. An allow-list by name cuts such a flow; a deny-list lets it through.
+
+None of this is particular to f: every firewall that reads names without decrypting has these limits.
+
+## What comes next
+
+- **DNS observation on the gateway**, so the ECH fallback works there as it already does in Kubernetes: a rule on what *this* client resolved. This is being built now.
+- **`proxy to`**: handing a connection to your own Envoy, HAProxy or Squid, with a PROXY protocol header that carries the client and the name, for policy per request. That is the one place f will terminate TCP, and only for the ports you hand over.
+- **Numbers on real hardware**, from the reference gateway board.
+- **0.18**, with all of the above that is ready.
+
+If you run it from master in the meantime, I would like to hear what breaks: [issues on GitHub](https://github.com/einheitdev/f/issues).
