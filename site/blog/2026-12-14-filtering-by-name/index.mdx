@@ -128,7 +128,7 @@ The same prototype ran the terminate-and-relay design too: 66,734 connections a 
 
 This is the part I most want people to read before they rely on it.
 
-- **Encrypted Client Hello.** A browser using ECH puts its provider's public name in the clear, such as `cloudflare-ech.com`, and encrypts the real one. For those connections a rule on `tls.sni` cannot tell one site on that provider from another. Today that means most sites on Cloudflare whose DNS publishes a key. The fallback is DNS: what the client resolved, if it resolves through a resolver you trust.
+- **Encrypted Client Hello.** A browser using ECH puts its provider's public name in the clear, such as `cloudflare-ech.com`, and encrypts the real one. For those connections a rule on `tls.sni` cannot tell one site on that provider from another. Today that means most sites on Cloudflare whose DNS publishes a key. The fallback is DNS: what the client resolved, if it resolves through a resolver you trust. On a gateway, `observe dns_responses` now learns each client's answers separately, so a rule can decide a connection by what *that* client resolved, and f ships the list of ECH providers' public names and of DoH resolvers to keep clients on your resolver ([the recipe](https://github.com/einheitdev/f/blob/master/docs/howto/filter-by-name-with-ech.md)). It decides by address, so on a shared CDN address it decides every name there.
 - **Connection coalescing.** A browser may send requests for several names over one HTTP/2 or HTTP/3 connection opened for the first, when one certificate covers them all and they share an address. f sees only the first name. The browser harness caught Firefox doing exactly this over HTTP/3.
 - **`http.host` is the first request's.** A keep-alive connection can carry more requests, to other hosts. Rules on paths, methods or headers are refused for that reason: they need a proxy that sees every request.
 - **QUIC connection migration**, when a client moves its connection to a new address or port, has no hello to read. An allow-list by name cuts such a flow; a deny-list lets it through.
@@ -137,7 +137,6 @@ None of this is particular to f: every firewall that reads names without decrypt
 
 ## What comes next
 
-- **DNS observation on the gateway**, so the ECH fallback works there as it already does in Kubernetes: a rule on what *this* client resolved. This is being built now.
 - **`proxy to`**: handing a connection to your own Envoy, HAProxy or Squid, with a PROXY protocol header that carries the client and the name, for policy per request. That is the one place f will terminate TCP, and only for the ports you hand over.
 - **Numbers on real hardware**, from the reference gateway board.
 - **0.18**, with all of the above that is ready.
