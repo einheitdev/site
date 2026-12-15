@@ -111,6 +111,18 @@ f-l7 runs as a third container in the f DaemonSet when you ask for it (`kubectl 
 
 Both hold QUIC in pods too. With L7 on and both policies in force, the upstream conformance suites pass as they do with it off: NetworkPolicy 46 of 46, Services 47 of 47, dual stack 22 of 22, natively routed and through the tunnel with WireGuard. `kubectl f drops` names the policy and the name for each refused connection.
 
+## Handing a connection to your proxy
+
+Some decisions need every request: paths, methods, headers. f will not parse those itself. Instead a rule can hand a connection to your own proxy:
+
+```
+upstream tls { address = 10.0.2.5 port = 8444 }
+
+proxy to tls if tls.sni ends_with ".example.com"
+```
+
+For the ports you hand over, f terminates TCP on the box and opens a connection to your Squid, HAProxy or Envoy with a PROXY protocol v2 header carrying the client's address, the destination it asked for and the name. Connections the rules allow on those ports go on to their server from the box. This works below a home gateway's masquerade, so the proxy sees the real client and not the box. f-l7 still holds no capability: `fwd` creates every socket it uses and refuses any that conntrack does not hold as handed over. It costs more than holding (about a quarter of forwarding's connection rate in the prototype), so it is only for the ports you name. In Kubernetes a FirewallPolicy can hand selected pods' connections on given ports to an in-cluster proxy; by name there is still to come. From the console, the Rules page declares proxies and the rule form has *hand to proxy*.
+
 ## What it costs
 
 These numbers are from the design's prototype, measured on veths in one machine (Linux 6.12, a Core i5-13600KF) and in a KVM guest. **No physical NIC has been measured yet.** That comes with the reference gateway board.
@@ -128,7 +140,7 @@ The same prototype ran the terminate-and-relay design too: 66,734 connections a 
 
 This is the part I most want people to read before they rely on it.
 
-- **Encrypted Client Hello.** A browser using ECH puts its provider's public name in the clear, such as `cloudflare-ech.com`, and encrypts the real one. For those connections a rule on `tls.sni` cannot tell one site on that provider from another. Today that means most sites on Cloudflare whose DNS publishes a key. The fallback is DNS: what the client resolved, if it resolves through a resolver you trust. On a gateway, `observe dns_responses` now learns each client's answers separately, so a rule can decide a connection by what *that* client resolved, and f ships the list of ECH providers' public names and of DoH resolvers to keep clients on your resolver ([the recipe](https://github.com/einheitdev/f/blob/master/docs/howto/filter-by-name-with-ech.md)). It decides by address, so on a shared CDN address it decides every name there.
+- **Encrypted Client Hello.** A browser using ECH puts its provider's public name in the clear, such as `cloudflare-ech.com`, and encrypts the real one. For those connections a rule on `tls.sni` cannot tell one site on that provider from another. Today that means most sites on Cloudflare whose DNS publishes a key. The fallback is DNS: what the client resolved, if it resolves through a resolver you trust. On a gateway, `observe dns_responses` now learns each client's answers separately, so a rule can decide a connection by what *that* client resolved, including the answers of the box's own resolver, and f ships the list of ECH providers' public names and of DoH resolvers to keep clients on your resolver ([the recipe](https://github.com/einheitdev/f/blob/master/docs/howto/filter-by-name-with-ech.md)). It decides by address, so on a shared CDN address it decides every name there.
 - **Connection coalescing.** A browser may send requests for several names over one HTTP/2 or HTTP/3 connection opened for the first, when one certificate covers them all and they share an address. f sees only the first name. The browser harness caught Firefox doing exactly this over HTTP/3.
 - **`http.host` is the first request's.** A keep-alive connection can carry more requests, to other hosts. Rules on paths, methods or headers are refused for that reason: they need a proxy that sees every request.
 - **QUIC connection migration**, when a client moves its connection to a new address or port, has no hello to read. An allow-list by name cuts such a flow; a deny-list lets it through.
@@ -137,7 +149,7 @@ None of this is particular to f: every firewall that reads names without decrypt
 
 ## What comes next
 
-- **`proxy to`**: handing a connection to your own Envoy, HAProxy or Squid, with a PROXY protocol header that carries the client and the name, for policy per request. That is the one place f will terminate TCP, and only for the ports you hand over.
+- **`proxy to` by name in Kubernetes**, so only some names go to the cluster's proxy and the rest go direct.
 - **Numbers on real hardware**, from the reference gateway board.
 - **0.18**, with all of the above that is ready.
 
