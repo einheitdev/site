@@ -121,7 +121,7 @@ upstream tls { address = 10.0.2.5 port = 8444 }
 proxy to tls if tls.sni ends_with ".example.com"
 ```
 
-For the ports you hand over, f terminates TCP on the box and opens a connection to your Squid, HAProxy or Envoy with a PROXY protocol v2 header carrying the client's address, the destination it asked for and the name. Connections the rules allow on those ports go on to their server from the box. This works below a home gateway's masquerade, so the proxy sees the real client and not the box. f-l7 still holds no capability: `fwd` creates every socket it uses and refuses any that conntrack does not hold as handed over. It costs more than holding (about a quarter of forwarding's connection rate in the prototype), so it is only for the ports you name. In Kubernetes a FirewallPolicy can hand selected pods' connections on given ports to an in-cluster proxy; by name there is still to come. From the console, the Rules page declares proxies and the rule form has *hand to proxy*.
+For the ports you hand over, f terminates TCP on the box and opens a connection to your Squid, HAProxy or Envoy with a PROXY protocol v2 header carrying the client's address, the destination it asked for and the name. Connections the rules allow on those ports go on to their server from the box. This works below a home gateway's masquerade, so the proxy sees the real client and not the box. f-l7 still holds no capability: `fwd` creates every socket it uses and refuses any that conntrack does not hold as handed over. It costs more than holding (about a quarter of forwarding's connection rate in the prototype), so it is only for the ports you name. In Kubernetes a FirewallPolicy can hand selected pods' connections on given ports to an in-cluster proxy, all of them or only those for some names, and the rest go direct. A proxy that wants the original connection rather than a PROXY header can have it with `mode = transparent`. f's own Gateway API class routes TLS passthrough by name (`TLSRoute`) to a Service's endpoints without decrypting. From the console, the Rules page declares proxies and the rule form has *hand to proxy*.
 
 ## What it costs
 
@@ -149,7 +149,7 @@ None of this is particular to f: every firewall that reads names without decrypt
 
 ## What comes next
 
-- **`proxy to` by name in Kubernetes**, so only some names go to the cluster's proxy and the rest go direct.
+- **Gateway API listeners that terminate TLS and route HTTP** (`HTTPRoute`), beside the passthrough that works today.
 - **Numbers on real hardware**, from the reference gateway board.
 - **0.18**, with all of the above that is ready.
 
