@@ -6,7 +6,6 @@ tags: [firewall, kubernetes, ebpf, tls, quic]
 description: "f can now decide a connection by the name it asks for: TLS SNI, HTTP Host and QUIC, on a gateway and in Kubernetes, without a proxy. How it works, what it costs, what real browsers do, and what it cannot see."
 image: /img/blog/filtering-by-name.png
 card: layers
-draft: true
 ---
 
 import PostCard from '@site/src/components/PostCard';
@@ -17,7 +16,7 @@ Until now f decided a packet by what the packet says: addresses, ports, flags, a
 
 f can now answer that. A rule can decide a connection by the name its client asks for: the server name in a TLS ClientHello, over TCP or in QUIC (HTTP/3), or the `Host` of an HTTP request. It works on a gateway and in a Kubernetes cluster, and it does it without a proxy. This post is where that work stands: what is built, how it works, what it costs, what real browsers do with it, and what it cannot see.
 
-It is on f's master branch and goes out with 0.18. The documentation for it is therefore on GitHub, not yet on this site: the [FWL guide's chapter on names](https://github.com/einheitdev/f/blob/master/docs/fwl/11-layer7.md) and the [how-to](https://github.com/einheitdev/f/blob/master/docs/howto/filter-by-name.md).
+It is in [f 0.18.0](https://github.com/einheitdev/f/releases/tag/v0.18.0), out today. The [FWL guide's chapter on names](https://github.com/einheitdev/f/blob/v0.18.0/docs/fwl/11-layer7.md) and the [how-to](https://github.com/einheitdev/f/blob/v0.18.0/docs/howto/filter-by-name.md) have the details, and the [release notes](https://github.com/einheitdev/f/blob/v0.18.0/docs/RELEASE_v0.18.0.md) say what an upgrade from 0.17.0 needs.
 
 {/* truncate */}
 
@@ -151,6 +150,5 @@ None of this is particular to f: every firewall that reads names without decrypt
 
 - **Gateway API listeners that terminate TLS and route HTTP** (`HTTPRoute`), beside the passthrough that works today.
 - **Numbers on real hardware**, from the reference gateway board.
-- **0.18**, with all of the above that is ready.
 
-If you run it from master in the meantime, I would like to hear what breaks: [issues on GitHub](https://github.com/einheitdev/f/issues).
+If you run it, I would like to hear what breaks: [issues on GitHub](https://github.com/einheitdev/f/issues).
